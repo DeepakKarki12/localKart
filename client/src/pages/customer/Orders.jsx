@@ -72,7 +72,7 @@ export function OrderDetail() {
   const { t } = useLanguage();
   const { id } = useParams();
   const query = useData(["order", id], `/orders/${id}`, {
-    refetchInterval: 15000,
+    refetchInterval: import.meta.env.VITE_POLL_ONLY === "true" ? 5000 : 15000,
   });
   return (
     <section className="container market-page">
