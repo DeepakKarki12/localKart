@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 
 const base = "http://127.0.0.1:5179";
-const password = "test-service-bookings-password";
+const password = "0731";
 async function createUser(browser, name, email) {
   const context = await browser.newContext({ baseURL: base });
   const response = await context.request.post("/api/auth/register", {

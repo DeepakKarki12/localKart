@@ -33,7 +33,7 @@ Visit **http://localhost:5173**. API health: http://localhost:5000/api/health. K
 
 ## First administrator
 
-Set `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PHONE` (10-digit Indian number) and `ADMIN_PASSWORD` (12–72 UTF-8 bytes) in the ignored root `.env`, then:
+Set `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PHONE` (10-digit Indian number) and `ADMIN_PASSWORD` (exactly four digits) in the ignored root `.env`, then:
 
 ```powershell
 npm run admin:create

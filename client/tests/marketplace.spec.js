@@ -5,9 +5,7 @@ async function register(page, email, name) {
   await page.getByLabel("Full name", { exact: true }).fill(name);
   await page.getByLabel("Email address").fill(email);
   await page.getByLabel("Mobile number", { exact: true }).fill("9876543210");
-  await page
-    .getByLabel("Password", { exact: true })
-    .fill("test-neighborhood-password");
+  await page.getByLabel("Password", { exact: true }).fill("0317");
   await page
     .getByRole("button", { name: "Create account", exact: true })
     .click();
@@ -15,12 +13,12 @@ async function register(page, email, name) {
     page.getByRole("heading", { name: `Hello, ${name.split(" ")[0]}.` }),
   ).toBeVisible();
 }
-async function login(page, email, password) {
+async function login(page, email, password, destination = "/account") {
   await page.goto("/login");
   await page.getByLabel("Email address").fill(email);
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page).toHaveURL(/\/account$/);
+  await expect(page).toHaveURL(destination);
 }
 async function noOverflow(page) {
   expect(
@@ -101,6 +99,17 @@ test("desktop: application, physical approval, inventory, customer checkout, liv
   await expect(
     owner.getByText("Local Fresh Milk", { exact: true }),
   ).toBeVisible();
+  await expect(owner.locator(".service-nav, .mobile-nav")).toHaveCount(0);
+  await owner.setViewportSize({ width: 360, height: 800 });
+  const archive = owner.getByRole("button", { name: "Archive", exact: true });
+  await archive.click();
+  const restore = owner.getByRole("button", { name: "Unarchive", exact: true });
+  await expect(restore).toBeVisible();
+  await noOverflow(owner);
+  await owner.reload();
+  await restore.click();
+  await expect(archive).toBeVisible();
+  await owner.setViewportSize({ width: 1280, height: 720 });
   await register(buyer, "buyer@localcart.test", "Asha Customer");
   await buyer.goto("/shops");
   await buyer
@@ -197,6 +206,10 @@ test("mobile: landing, location, browsing, single-store basket and profile have 
   });
   const page = await context.newPage();
   await page.goto("/");
+  await expect(page.locator(".service-nav")).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "For shopkeepers" }),
+  ).toBeInViewport();
   await expect(
     page.getByRole("heading", { name: /Your favorite/ }),
   ).toBeVisible();
@@ -206,6 +219,11 @@ test("mobile: landing, location, browsing, single-store basket and profile have 
     path: "../artifacts/customer-mobile.png",
     fullPage: true,
   });
+  await page.getByRole("searchbox").fill("Milk");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(
+    page.getByRole("link", { name: /Local Fresh Milk/ }),
+  ).toBeVisible();
   await page.goto("/shops");
   await page.getByRole("button", { name: /Choose your neighborhood/ }).click();
   await page.getByLabel("City", { exact: true }).fill("Pune");
@@ -281,7 +299,7 @@ test("guests can open sign-in prompts for zero-stock and closed-store items with
   const loginResponse = await ownerContext.request.post("/api/auth/login", {
     data: {
       email: "owner@localcart.test",
-      password: "test-neighborhood-password",
+      password: "0317",
     },
   });
   expect(loginResponse.ok()).toBe(true);
@@ -351,7 +369,7 @@ test("guests can open sign-in prompts for zero-stock and closed-store items with
     await expect(
       guest.getByRole("dialog", { name: "Sign in to buy" }),
     ).toBeVisible();
-    await login(customer, "buyer@localcart.test", "test-neighborhood-password");
+    await login(customer, "buyer@localcart.test", "0317");
     await customer.goto(`/shop/${shop.slug}`);
     await expect(
       customer.getByRole("button", { name: "Out of stock", exact: true }),
@@ -398,7 +416,7 @@ test("shopkeepers can edit and bulk-update availability through refresh, while a
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await login(page, "owner@localcart.test", "test-neighborhood-password");
+  await login(page, "owner@localcart.test", "0317", "/shopkeeper");
   await page.goto("/shopkeeper/products");
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page
@@ -445,7 +463,7 @@ test("shopkeepers can edit and bulk-update availability through refresh, while a
         await context.request.post("/api/auth/login", {
           data: {
             email: "buyer@localcart.test",
-            password: "test-neighborhood-password",
+            password: "0317",
           },
         })
       ).ok(),
@@ -496,7 +514,7 @@ test("stock limits cap product selection, repeated additions, basket increments 
     await owner.request.post("/api/auth/login", {
       data: {
         email: "owner@localcart.test",
-        password: "test-neighborhood-password",
+        password: "0317",
       },
     })
   ).json();
@@ -539,7 +557,7 @@ test("stock limits cap product selection, repeated additions, basket increments 
         })
       ).ok(),
     ).toBe(true);
-    await login(page, "buyer@localcart.test", "test-neighborhood-password");
+    await login(page, "buyer@localcart.test", "0317");
     await page.goto(`/shop/${shop.slug}`);
     await page.getByRole("button", { name: "Add", exact: true }).click();
     await page

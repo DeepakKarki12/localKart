@@ -1,12 +1,12 @@
 import { test, expect } from "@playwright/test";
 import sharp from "sharp";
 // Runs after marketplace.spec.js via a project dependency; uses its isolated fixtures.
-async function login(page, email, password) {
+async function login(page, email, password, destination = "/account") {
   await page.goto("/login");
   await page.getByLabel("Email address").fill(email);
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page).toHaveURL(/\/account$/);
+  await expect(page).toHaveURL(destination);
 }
 async function noOverflow(page) {
   expect(
@@ -100,7 +100,7 @@ test("delivery, catalog setup, support settings and mobile dashboards use the re
     .getByRole("button", { name: "Save changes", exact: true })
     .click();
   await expect(admin.getByRole("status")).toContainText("Saved successfully");
-  await login(buyer, "buyer@localcart.test", "test-neighborhood-password");
+  await login(buyer, "buyer@localcart.test", "0317");
   await buyer.goto("/shops");
   await buyer
     .getByRole("link", { name: /Meera Neighborhood Groceries/ })
@@ -128,7 +128,7 @@ test("delivery, catalog setup, support settings and mobile dashboards use the re
   await buyer.getByRole("button", { name: "Submit order · ₹85.00" }).click();
   await expect(buyer).toHaveURL(/\/orders\//);
   await expect(buyer.locator(".pickup-code")).toHaveCount(0);
-  await login(owner, "owner@localcart.test", "test-neighborhood-password");
+  await login(owner, "owner@localcart.test", "0317", "/shopkeeper");
   await owner.goto("/shopkeeper/orders");
   await owner
     .getByRole("button", { name: "Mark accepted", exact: true })
@@ -161,8 +161,16 @@ test("delivery, catalog setup, support settings and mobile dashboards use the re
     path: "../artifacts/shopkeeper-mobile.png",
     fullPage: true,
   });
+  await owner.getByRole("button", { name: "Menu", exact: true }).click();
+  await owner.getByRole("link", { name: "Products", exact: true }).click();
+  await expect(
+    owner.getByRole("heading", { name: "Your products" }),
+  ).toBeVisible();
+  await expect(owner.locator(".service-nav, .mobile-nav")).toHaveCount(0);
+  await noOverflow(owner);
   await admin.setViewportSize({ width: 390, height: 844 });
   await admin.goto("/admin");
+  await expect(admin.locator(".service-nav, .mobile-nav")).toHaveCount(0);
   await expect(
     admin.getByText("Earned platform fees", { exact: true }),
   ).toBeVisible();

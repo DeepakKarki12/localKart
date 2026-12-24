@@ -13,7 +13,7 @@ const customer = {
   name: "Asha Sharma",
   email: "asha@example.com",
   phone: "9876543210",
-  password: "neighborhood-strong-password",
+  password: "0246",
 };
 before(
   async () => {
@@ -61,10 +61,18 @@ test("duplicate account conflicts and public admin escalation is rejected", asyn
     .send({ ...customer, email: "other@example.com", role: "admin" })
     .expect(400);
 });
+test("registration requires exactly four digits", async () => {
+  for (const password of ["123", "12345", "1e03", "abcd", " 123", 1234]) {
+    await request(app)
+      .post("/api/auth/register")
+      .send({ ...customer, password })
+      .expect(400);
+  }
+});
 test("invalid fields, NoSQL operator payloads, and long UTF-8 passwords are rejected", async () => {
   await request(app)
     .post("/api/auth/register")
-    .send({ ...customer, phone: "123", password: "short" })
+    .send({ ...customer, phone: "123" })
     .expect(400);
   await request(app)
     .post("/api/auth/login")
@@ -98,6 +106,13 @@ test("me requires valid authentication and does not expose secrets", async () =>
     .expect(200);
   assert.equal(response.body.user.email, customer.email);
   assert.equal(response.body.user.passwordHash, undefined);
+});
+test("failed PIN attempts are limited per account across email casing", async () => {
+  const attempt = (email) =>
+    request(app).post("/api/auth/login").send({ email, password: "0000" });
+  for (let i = 0; i < 5; i++) await attempt("pin@example.com").expect(401);
+  await attempt("PIN@example.com").expect(429);
+  await attempt("different@example.com").expect(401);
 });
 test("backend role enforcement denies customers and permits database-assigned admins", async () => {
   await request(app)

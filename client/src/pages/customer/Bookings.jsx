@@ -37,9 +37,7 @@ export function Classes() {
         eyebrow={t("Learn, move and grow")}
         title={t("Online classes")}
       >
-        <Link className="button secondary" to="/bookings">
-          {t("My bookings")}
-        </Link>
+        <img className="heading-art" src="/classes.webp" alt="" />
       </PageHeading>
       <p className="muted">
         {t(
@@ -99,7 +97,9 @@ export function ClassCard({ item }) {
           {t(item.discipline)}
         </span>
         <span className={`seat-count ${left <= 3 ? "seats-low" : ""}`}>
-          {left === 1 ? t("1 seat left") : t("{count} seats left", { count: left })}
+          {left === 1
+            ? t("1 seat left")
+            : t("{count} seats left", { count: left })}
         </span>
       </div>
       <h2>{item.title}</h2>
@@ -159,6 +159,11 @@ export function ServiceStore({ shop }) {
   return (
     <>
       <div className="panel service-hero">
+        <img
+          className="heading-art"
+          src={classes ? "/classes.webp" : "/barber.webp"}
+          alt=""
+        />
         <span className="eyebrow">
           {t(classes ? "Online classes" : "Barber appointments")}
         </span>

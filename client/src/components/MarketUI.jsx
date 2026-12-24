@@ -7,6 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { api, errorMessage } from "../services/api";
 import { useCommerce } from "../context/CommerceContext";
 import { Button, Notice } from "./UI";
+import { Archive, ArchiveRestore } from "lucide-react";
 export const useData = (key, url, options = {}) =>
   useQuery({
     queryKey: Array.isArray(key) ? key : [key, url],
@@ -25,6 +26,27 @@ export function useAction() {
     },
     onError: (error) => notify(errorMessage(error)),
   });
+}
+export function ArchiveButton({ url, active, disabled }) {
+  const action = useAction();
+  const Icon = active ? Archive : ArchiveRestore;
+  return (
+    <Button
+      className={active ? "secondary" : ""}
+      disabled={disabled}
+      busy={action.isPending}
+      onClick={() =>
+        action.mutate(
+          active
+            ? { method: "delete", url }
+            : { method: "patch", url, data: { active: true } },
+        )
+      }
+    >
+      <Icon size={16} />
+      <T>{active ? "Archive" : "Unarchive"}</T>
+    </Button>
+  );
 }
 export function QueryState({ query, children, empty }) {
   const { t } = useLanguage();
@@ -88,14 +110,27 @@ export function Status({ value }) {
     </span>
   );
 }
-export function Image({ image, alt, detail = false, className = "" }) {
+export function Image({
+  image,
+  alt,
+  detail = false,
+  className = "",
+  businessType,
+}) {
   const [failed, setFailed] = useState(false);
   const url = detail ? image?.detailUrl : image?.thumbnailUrl;
+  const placeholder =
+    {
+      RETAIL: "/retail.webp",
+      CLASSES: "/classes.webp",
+      BARBER: "/barber.webp",
+    }[businessType] || "/parcel.webp";
+  const missing = failed || !url;
   useEffect(() => setFailed(false), [url]);
   return (
     <img
-      className={`catalog-image ${className}`}
-      src={!failed && url ? url : "/placeholder.svg"}
+      className={`catalog-image ${className} ${missing ? "illustration" : ""}`}
+      src={missing ? placeholder : url}
       alt={alt}
       width={detail ? 960 : 320}
       height={detail ? 960 : 320}
@@ -237,10 +272,15 @@ export function PageHeading({ eyebrow, title, children }) {
     </div>
   );
 }
-export function Metric({ name, value, tone }) {
+export function Metric({ name, value, tone, icon: Icon }) {
   const { t } = useLanguage();
   return (
     <div className="metric">
+      {Icon && (
+        <span className="metric-icon">
+          <Icon size={20} />
+        </span>
+      )}
       <small>{t(name)}</small>
       <strong className={tone === "danger" ? "metric-value-danger" : undefined}>
         {value}

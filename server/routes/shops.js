@@ -23,6 +23,11 @@ import { audit } from "../services/audit.js";
 import { z } from "zod";
 import { ClassSession, BarberTicket } from "../models/bookings.js";
 export const liveShopFilter = { approvalStatus: "APPROVED", active: true };
+const restoreListing = z.strictObject({ active: z.literal(true) });
+function parseEdit(schema, body) {
+  const restore = restoreListing.safeParse(body);
+  return restore.success ? restore.data : schema.parse(body);
+}
 export function shopsRoutes(env) {
   const router = Router();
   const auth = authenticate(env.JWT_SECRET);
@@ -221,7 +226,7 @@ export function shopsRoutes(env) {
             );
           category.active = false;
         } else {
-          const values = categorySchema.parse(req.body);
+          const values = parseEdit(categorySchema, req.body);
           if (
             !values.active &&
             (await Product.exists({
@@ -233,7 +238,8 @@ export function shopsRoutes(env) {
               409,
               "Archive or move active products before hiding this category.",
             );
-          Object.assign(category, values, { slug: slugify(values.name) });
+          Object.assign(category, values);
+          if (values.name) category.slug = slugify(values.name);
         }
         await category.save({ session });
       });
@@ -279,7 +285,7 @@ export function shopsRoutes(env) {
     res.status(201).json({ product });
   });
   router.patch("/products/:id", auth, async (req, res) => {
-    const values = productSchema.parse(req.body);
+    const values = parseEdit(productSchema, req.body);
     let product;
     await mongoose.connection.transaction(async (session) => {
       product = await Product.findById(objectId(req.params.id)).session(
@@ -287,7 +293,11 @@ export function shopsRoutes(env) {
       );
       if (!product) fail(404, "Product not found.");
       const shop = await ownShop(req.user, product.shopId, { session });
-      await validateCategory(values, shop.id, session);
+      await validateCategory(
+        values.categoryId ? values : product,
+        shop.id,
+        session,
+      );
       shop.revision += 1;
       await shop.save({ session });
       Object.assign(product, values);

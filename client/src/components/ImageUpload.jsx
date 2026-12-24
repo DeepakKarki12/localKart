@@ -52,7 +52,11 @@ export function ImageUpload({ type, id, image }) {
   }
   return (
     <div className="image-upload">
-      <Image image={image} alt="Current photo" />
+      <Image
+        image={image}
+        alt="Current photo"
+        businessType={type === "shop" ? "RETAIL" : undefined}
+      />
       <div>
         <label className="upload-label">
           {busy

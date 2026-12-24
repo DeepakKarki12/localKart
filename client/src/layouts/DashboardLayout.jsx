@@ -1,6 +1,7 @@
 import { T } from "../i18n/LanguageContext";
 import { useLanguage } from "../i18n/LanguageContext";
-import { NavLink, Outlet, Link, useParams } from "react-router-dom";
+import { NavLink, Outlet, Link } from "react-router-dom";
+import { useState } from "react";
 import {
   LayoutDashboard,
   Package,
@@ -15,6 +16,8 @@ import {
   MessageSquare,
   CalendarDays,
   Scissors,
+  Menu,
+  X,
 } from "lucide-react";
 import { useData, QueryState, Status } from "../components/MarketUI";
 import { ImageUpload } from "../components/ImageUpload";
@@ -22,6 +25,7 @@ import { useAuth } from "../context/AuthContext";
 export function DashboardLayout({ admin = false }) {
   const { t } = useLanguage();
   const { user } = useAuth();
+  const [menuOpen, setMenuOpen] = useState(false);
   const shop = useData("my-shop", "/shops/mine", {
     enabled: !admin,
     refetchInterval: 30000,
@@ -91,15 +95,31 @@ export function DashboardLayout({ admin = false }) {
     <div className="dashboard">
       <aside className="dashboard-sidebar">
         <div>
+          <button
+            type="button"
+            className="dashboard-menu"
+            aria-expanded={menuOpen}
+            aria-controls="dashboard-navigation"
+            onClick={() => setMenuOpen(!menuOpen)}
+          >
+            {menuOpen ? <X size={18} /> : <Menu size={18} />}
+            {t(menuOpen ? "Close" : "Menu")}
+          </button>
           <small>
-            {t(admin ? "PLATFORM WORKSPACE" : "YOUR BUSINESS, ONLINE")}
+            <Store size={16} />
+            {t(admin ? "PLATFORM WORKSPACE" : "Shopkeeper")}
           </small>
           <h2>
             {admin ? "LocalCart Admin" : shop.data?.shop?.name || t("My store")}
           </h2>
           <span>{user.name}</span>
         </div>
-        <nav aria-label="Dashboard navigation">
+        <nav
+          id="dashboard-navigation"
+          className={menuOpen ? "expanded" : ""}
+          aria-label={t("Dashboard navigation")}
+          onClick={() => setMenuOpen(false)}
+        >
           {links.map(([path, title, Icon]) => (
             <NavLink
               end={path === ""}

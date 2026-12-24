@@ -98,7 +98,12 @@ function Store({ shop }) {
   return (
     <>
       <div className="store-hero">
-        <Image image={shop.image} alt={shop.name} detail />
+        <Image
+          image={shop.image}
+          alt={shop.name}
+          detail
+          businessType="RETAIL"
+        />
         <div>
           <span className="eyebrow">{shop.category}</span>
           <h1>{shop.name}</h1>

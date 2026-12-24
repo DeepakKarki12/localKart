@@ -9,14 +9,7 @@ export const registerSchema = z
     phone: z
       .string()
       .regex(/^[6-9]\d{9}$/, "Enter a valid 10-digit Indian mobile number."),
-    password: z
-      .string()
-      .min(12)
-      .max(72)
-      .refine(
-        (value) => Buffer.byteLength(value, "utf8") <= 72,
-        "Password must be at most 72 UTF-8 bytes.",
-      ),
+    password: z.string().regex(/^\d{4}$/, "Use exactly 4 digits."),
   })
   .strict();
 export const loginSchema = z

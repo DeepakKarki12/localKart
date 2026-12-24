@@ -49,6 +49,7 @@ export function Cart() {
       <PageHeading eyebrow="A basket full of local" title="Your basket" />
       {!cart.items.length ? (
         <div className="empty">
+          <img src="/parcel.webp" alt="" />
           <h2>
             <T>{"Your basket is waiting"}</T>
           </h2>

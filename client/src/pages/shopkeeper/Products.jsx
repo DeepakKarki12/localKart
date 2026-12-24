@@ -4,6 +4,7 @@ import { useState } from "react";
 import { z } from "zod";
 import { useShop } from "./ShopPages";
 import {
+  ArchiveButton,
   Form,
   QueryState,
   PageHeading,
@@ -384,7 +385,7 @@ export function Products() {
         </div>
       )}
       <QueryState query={products} empty={products.data?.items.length === 0}>
-        <div className="table-wrap">
+        <div className="table-wrap inventory-table">
           <table>
             <thead>
               <tr>
@@ -407,7 +408,10 @@ export function Products() {
             </thead>
             <tbody>
               {products.data?.items.map((product) => (
-                <tr key={product._id}>
+                <tr
+                  key={product._id}
+                  className={product.active ? "" : "archived"}
+                >
                   <td>
                     <input
                       type="checkbox"
@@ -454,18 +458,14 @@ export function Products() {
                       >
                         <T>{"Edit"}</T>
                       </Button>
-                      <Button
-                        className="secondary"
-                        busy={action.isPending}
-                        onClick={() =>
-                          action.mutate({
-                            method: "delete",
-                            url: `/products/${product._id}`,
-                          })
+                      <ArchiveButton
+                        url={`/products/${product._id}`}
+                        active={product.active}
+                        disabled={
+                          action.isPending ||
+                          (show && edit?._id === product._id)
                         }
-                      >
-                        <T>{"Archive"}</T>
-                      </Button>
+                      />
                     </div>
                   </td>
                 </tr>

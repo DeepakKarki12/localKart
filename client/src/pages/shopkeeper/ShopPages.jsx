@@ -1,11 +1,21 @@
 import { useLanguage } from "../../i18n/LanguageContext";
 import { T } from "../../i18n/LanguageContext";
-import { useOutletContext, useParams } from "react-router-dom";
+import { Link, useOutletContext } from "react-router-dom";
+import {
+  CheckCheck,
+  Clock3,
+  ClipboardList,
+  IndianRupee,
+  Package,
+  PackageMinus,
+  ArrowRight,
+} from "lucide-react";
 import { useState, useEffect } from "react";
 import { z } from "zod";
 import QRCode from "qrcode";
 import { api } from "../../services/api";
 import {
+  ArchiveButton,
   useData,
   useAction,
   QueryState,
@@ -37,24 +47,39 @@ export function ShopOverview() {
     return <ServiceBookings shop={shop} />;
   return (
     <>
-      <PageHeading
-        eyebrow="Your business at a glance"
-        title={t("A good day to grow.")}
-      />
+      <div className="owner-overview">
+        <PageHeading eyebrow="Overview" title={t("Store performance")}>
+          <div className="row-actions">
+            <Link className="button secondary" to="/shopkeeper/products">
+              <Package size={17} />
+              {t("Manage products")}
+            </Link>
+            <Link className="button" to="/shopkeeper/orders">
+              {t("Review orders")}
+              <ArrowRight size={17} />
+            </Link>
+          </div>
+        </PageHeading>
+      </div>
       <QueryState query={query}>
         {query.data && (
           <>
-            <div className="metric-grid">
+            <div className="metric-grid shop-metrics">
               {[
-                ["Today’s orders", query.data.todaysOrders],
-                ["Pending orders", query.data.pendingOrders],
-                ["Completed orders", query.data.completedOrders],
-                ["Today’s completed sales", money(query.data.todaysSales)],
-                ["Listed products", query.data.products],
-                ["Low-stock products", query.data.lowStock],
-              ].map(([name, value]) => (
+                [
+                  "Today’s completed sales",
+                  money(query.data.todaysSales),
+                  IndianRupee,
+                ],
+                ["Today’s orders", query.data.todaysOrders, ClipboardList],
+                ["Pending orders", query.data.pendingOrders, Clock3],
+                ["Completed orders", query.data.completedOrders, CheckCheck],
+                ["Listed products", query.data.products, Package],
+                ["Low-stock products", query.data.lowStock, PackageMinus],
+              ].map(([name, value, Icon]) => (
                 <Metric
                   key={name}
+                  icon={Icon}
                   name={name}
                   value={value}
                   tone={name === "Pending orders" ? "danger" : undefined}
@@ -263,18 +288,11 @@ export function Categories() {
                   >
                     <T>{"Edit"}</T>
                   </Button>
-                  <Button
-                    className="secondary"
-                    busy={action.isPending}
-                    onClick={() =>
-                      action.mutate({
-                        method: "delete",
-                        url: `/categories/${category._id}`,
-                      })
-                    }
-                  >
-                    <T>{"Archive"}</T>
-                  </Button>
+                  <ArchiveButton
+                    url={`/categories/${category._id}`}
+                    active={category.active}
+                    disabled={action.isPending || edit?._id === category._id}
+                  />
                 </div>
               </div>
             ))}

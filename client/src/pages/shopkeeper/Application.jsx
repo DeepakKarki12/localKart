@@ -63,7 +63,7 @@ export function Application() {
         eyebrow="Big possibilities for your small business"
         title="Bring your store online."
       />
-      <div className="cart-layout">
+      <div className="cart-layout application-layout">
         <div className="panel">
           {!user ? (
             <>
@@ -73,16 +73,18 @@ export function Application() {
               <p>
                 <T>
                   {
-                    "Create an account using your name, email and mobile number, then return here to apply."
+                    "Use your existing account or create one to apply for a store."
                   }
                 </T>
               </p>
-              <Link className="button" to="/register">
-                <T>{"Create owner account"}</T>
-              </Link>{" "}
-              <Link className="text-link" to="/login">
-                <T>{"Already registered? Sign in"}</T>
-              </Link>
+              <div className="row-actions">
+                <Link className="button" to="/login?shopkeeper=1">
+                  <T>{"Already registered? Sign in"}</T>
+                </Link>
+                <Link className="button secondary" to="/register?shopkeeper=1">
+                  <T>{"Create owner account"}</T>
+                </Link>
+              </div>
             </>
           ) : user.role === "shopkeeper" ? (
             <>

@@ -1,7 +1,20 @@
-import { T } from "../i18n/LanguageContext";
+import { useEffect } from "react";
+import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
+import {
+  ShoppingBasket,
+  Bell,
+  Store,
+  Search,
+  UserRound,
+  House,
+  Scissors,
+  GraduationCap,
+  ClipboardList,
+  CalendarDays,
+  LayoutDashboard,
+  ArrowUpRight,
+} from "lucide-react";
 import { useLanguage } from "../i18n/LanguageContext";
-import { Link, Outlet } from "react-router-dom";
-import { ShoppingBasket, ArrowUpRight, Bell, Store } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { useCommerce } from "../context/CommerceContext";
 import { LocationPicker } from "../components/LocationPicker";
@@ -9,17 +22,100 @@ import { useLiveOrders } from "../hooks/useLiveOrders";
 import { SignInPrompt } from "../components/SignInPrompt";
 import { useData } from "../components/MarketUI";
 import { LanguageSelector } from "../components/LanguageSelector";
+
+const services = [
+  ["/shops", "Stores", Store],
+  ["/classes", "Classes", GraduationCap],
+  ["/barbers", "Barber appointments", Scissors],
+];
+const customerPages = new Set([
+  "",
+  "shops",
+  "shop",
+  "classes",
+  "barbers",
+  "search",
+  "cart",
+  "checkout",
+  "orders",
+  "bookings",
+  "account",
+  "notifications",
+]);
+
+function CustomerNavigation({ signedIn }) {
+  const { t } = useLanguage();
+  const { pathname } = useLocation();
+  const browsing =
+    pathname === "/" || pathname.startsWith("/shop/") || pathname === "/search";
+  return (
+    <nav className="service-nav" aria-label={t("Explore LocalCart")}>
+      <div className="container service-links">
+        {services.map(([to, label, Icon]) => (
+          <NavLink
+            key={to}
+            to={to}
+            className={({ isActive }) =>
+              isActive || (to === "/shops" && browsing) ? "active" : undefined
+            }
+          >
+            <Icon size={19} />
+            {t(label)}
+          </NavLink>
+        ))}
+        {signedIn && (
+          <>
+            <NavLink to="/orders">
+              <ClipboardList size={18} />
+              {t("My orders")}
+            </NavLink>
+            <NavLink to="/bookings">
+              <CalendarDays size={18} />
+              {t("My bookings")}
+            </NavLink>
+          </>
+        )}
+      </div>
+    </nav>
+  );
+}
+
+function Brand() {
+  return (
+    <Link className="brand" to="/" aria-label="LocalCart">
+      <span className="brand-icon">
+        <ShoppingBasket size={25} strokeWidth={2.2} />
+      </span>
+      <span>
+        Local<strong>Cart</strong>
+      </span>
+    </Link>
+  );
+}
+
 export function Layout() {
   const { t } = useLanguage();
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
   const { cart } = useCommerce();
+  const { pathname } = useLocation();
+  const dashboard =
+    user?.role === "admin"
+      ? "/admin"
+      : user?.role === "shopkeeper"
+        ? "/shopkeeper"
+        : null;
+  const authPage = pathname === "/login" || pathname === "/register";
+  const shopping =
+    !loading &&
+    !dashboard &&
+    customerPages.has(pathname.split("/")[1].toLowerCase());
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
   const unread = useData(
     ["unread-notifications", user?.id],
     "/notifications?read=false&limit=1",
-    {
-      enabled: !!user,
-      refetchInterval: 15000,
-    },
+    { enabled: !!user, refetchInterval: 15000 },
   );
   const unreadCount = unread.data?.total || 0;
   useLiveOrders();
@@ -27,36 +123,30 @@ export function Layout() {
     <>
       <header className="site-header">
         <div className="container nav">
-          <Link className="brand" to="/">
-            <span className="brand-icon">
-              <ShoppingBasket size={24} />
-            </span>
-            LocalCart<span className="brand-dot">.</span>
-          </Link>
-          <div className="header-location">
-            <LocationPicker />
-          </div>
-          <nav aria-label="Main navigation">
+          <Brand />
+          {shopping && (
+            <div className="header-location">
+              <LocationPicker key={pathname} />
+            </div>
+          )}
+          {!user && !authPage && pathname !== "/apply" && (
+            <Link to="/apply" className="owner-link">
+              <Store size={17} />
+              {t("For shopkeepers")}
+            </Link>
+          )}
+          <nav aria-label={t("Main navigation")}>
+            {dashboard && !pathname.startsWith(dashboard) && (
+              <Link
+                className="workspace-link"
+                to={dashboard}
+                aria-label={t("Dashboard")}
+              >
+                <LayoutDashboard size={18} />
+                <span>{t("Dashboard")}</span>
+              </Link>
+            )}
             <LanguageSelector />
-            <Link to="/shops" className="quiet-link">
-              <T>{"Explore stores"}</T>
-            </Link>
-            <Link
-              to={
-                user?.role === "shopkeeper"
-                  ? "/shopkeeper"
-                  : user?.role === "admin"
-                    ? "/admin"
-                    : "/apply"
-              }
-              className="quiet-link"
-            >
-              <T>
-                {user?.role === "shopkeeper" || user?.role === "admin"
-                  ? "Dashboard"
-                  : "For shopkeepers"}
-              </T>
-            </Link>
             {user && (
               <Link
                 to="/notifications"
@@ -71,78 +161,86 @@ export function Layout() {
                 {unreadCount > 0 && <span>{unreadCount}</span>}
               </Link>
             )}
-            <Link
-              to="/cart"
-              className="cart-nav"
-              aria-label={t("Basket with {count} products", {
-                count: cart.items.length,
-              })}
-            >
-              <ShoppingBasket size={20} />
-              {cart.items.length > 0 && <span>{cart.items.length}</span>}
-            </Link>
-            <Link className="nav-account" to={user ? "/account" : "/login"}>
-              <T>{user ? "My account" : "Sign in"}</T>{" "}
-              <ArrowUpRight size={16} />
-            </Link>
+            {!authPage && (
+              <Link
+                className="nav-account"
+                to={user ? "/account" : "/login"}
+                aria-label={t(user ? "My account" : "Sign in")}
+              >
+                <UserRound size={18} />
+                <span>{t(user ? "My account" : "Sign in")}</span>
+              </Link>
+            )}
+            {shopping && (
+              <Link
+                to="/cart"
+                className="button basket-link"
+                aria-label={t("Basket with {count} products", {
+                  count: cart.items.length,
+                })}
+              >
+                <ShoppingBasket size={19} />
+                {t("Basket")}
+                {cart.items.length > 0 && <span>{cart.items.length}</span>}
+              </Link>
+            )}
           </nav>
         </div>
+        {shopping && <CustomerNavigation signedIn={!!user} />}
       </header>
-      <nav className="service-nav" aria-label={t("Explore LocalCart")}>
-        <Link to="/shops">{t("Stores")}</Link>
-        <Link to="/classes">{t("Classes")}</Link>
-        <Link to="/barbers">{t("Barber appointments")}</Link>
-        {user?.role === "customer" && (
-          <Link to="/bookings">{t("My bookings")}</Link>
-        )}
-      </nav>
       <main>
         <Outlet />
       </main>
       <SignInPrompt />
       <footer className="container footer">
-        <div>
-          <Link className="brand small" to="/">
-            LocalCart.
-          </Link>
-          <p>
-            <T>{"Your Neighborhood. Your Stores. Online."}</T>
-          </p>
-        </div>
+        <Brand />
         <div className="footer-links">
-          <Link to="/about">
-            <T>{"About"}</T>
-          </Link>
-          <Link to="/support">
-            <T>{"Support"}</T>
-          </Link>
-          <Link to="/privacy">
-            <T>{"Privacy"}</T>
-          </Link>
-          <Link to="/terms">
-            <T>{"Terms"}</T>
-          </Link>
+          {["About", "Support", "Privacy", "Terms"].map((name) => (
+            <Link key={name} to={"/" + name.toLowerCase()}>
+              {t(name)}
+            </Link>
+          ))}
         </div>
-        <span>
-          <T>{"Made for local communities in India."}</T>
-        </span>
+        {!dashboard && pathname !== "/apply" && !authPage && (
+          <Link className="footer-owner" to="/apply">
+            {t("Bring your shop online")} <ArrowUpRight size={15} />
+          </Link>
+        )}
       </footer>
-      <div className="mobile-nav">
-        <Link to="/shops">
-          <Store size={18} />
-          <T>{"Stores"}</T>
-        </Link>
-        <Link to="/search">
-          <T>{"Search"}</T>
-        </Link>
-        <Link to="/cart">
-          <ShoppingBasket size={18} />
-          <T>{"Basket"}</T>
-        </Link>
-        <Link to={user ? "/account" : "/login"}>
-          <T>{"Account"}</T>
-        </Link>
-      </div>
+      {shopping && (
+        <nav className="mobile-nav" aria-label={t("Shopping navigation")}>
+          <NavLink to="/">
+            <House size={20} />
+            {t("Home")}
+          </NavLink>
+          <NavLink to="/search">
+            <Search size={20} />
+            {t("Search")}
+          </NavLink>
+          <NavLink to="/cart">
+            <ShoppingBasket size={20} />
+            {t("Basket")}
+            {cart.items.length > 0 && <strong>{cart.items.length}</strong>}
+          </NavLink>
+          {user ? (
+            <>
+              <NavLink to="/orders">
+                <ClipboardList size={20} />
+                {t("Orders")}
+              </NavLink>
+              <NavLink to="/bookings">
+                <CalendarDays size={20} />
+                {t("Bookings")}
+              </NavLink>
+            </>
+          ) : (
+            <NavLink to="/login">
+              <UserRound size={20} />
+              {t("Sign in")}
+            </NavLink>
+          )}
+        </nav>
+      )}
     </>
   );
 }

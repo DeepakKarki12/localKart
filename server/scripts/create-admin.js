@@ -28,7 +28,7 @@ try {
 } catch (error) {
   console.error(
     error.name === "ZodError"
-      ? "Provide valid ADMIN_NAME, ADMIN_EMAIL, ADMIN_PHONE and a 12–72 byte ADMIN_PASSWORD."
+      ? "Provide valid ADMIN_NAME, ADMIN_EMAIL, ADMIN_PHONE and a 4-digit ADMIN_PASSWORD."
       : "Admin setup failed: " + error.message,
   );
   process.exitCode = 1;

@@ -1,7 +1,7 @@
 import { T } from "../i18n/LanguageContext";
 import { useLanguage } from "../i18n/LanguageContext";
 import { useState } from "react";
-import { MapPin, LocateFixed } from "lucide-react";
+import { MapPin, LocateFixed, ChevronDown, X } from "lucide-react";
 import { z } from "zod";
 import { useCommerce } from "../context/CommerceContext";
 import { Form } from "./MarketUI";
@@ -26,17 +26,38 @@ export function LocationPicker() {
     <div className="location-picker">
       <button
         className="location-trigger"
+        aria-label={
+          location.pinCode || location.city
+            ? undefined
+            : t("Choose your neighborhood")
+        }
         onClick={() => setOpen(!open)}
         aria-expanded={open}
       >
         <MapPin size={16} />
         <span>
-          {location.pinCode || location.city || t("Choose your neighborhood")}
-          <small>{location.neighborhood || t("Change location")}</small>
+          {location.pinCode || location.city || (
+            <>
+              <span className="full-location">
+                {t("Choose your neighborhood")}
+              </span>
+              <span className="compact-location">{t("Set location")}</span>
+            </>
+          )}
+          {location.neighborhood && <small>{location.neighborhood}</small>}
         </span>
+        <ChevronDown size={15} />
       </button>
       {open && (
         <div className="location-panel">
+          <button
+            type="button"
+            className="modal-close"
+            aria-label={t("Close")}
+            onClick={() => setOpen(false)}
+          >
+            <X size={18} />
+          </button>
           <h2>
             <T>{"Where are you shopping?"}</T>
           </h2>

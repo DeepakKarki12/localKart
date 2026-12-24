@@ -1,11 +1,11 @@
 import { useLanguage } from "../../i18n/LanguageContext";
 import { T } from "../../i18n/LanguageContext";
 import { useState } from "react";
-import { Link, Navigate, useNavigate } from "react-router-dom";
+import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { ArrowRight, ShieldCheck } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Eye, EyeOff, Store } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { Button, Field, Loading, Notice } from "../../components/UI";
 import { errorMessage } from "../../services/api";
@@ -18,19 +18,14 @@ const registerSchema = loginSchema.extend({
   phone: z
     .string()
     .regex(/^[6-9]\d{9}$/, "Enter a valid 10-digit Indian mobile number."),
-  password: z
-    .string()
-    .min(12, "Use at least 12 characters.")
-    .max(72)
-    .refine(
-      (value) => new TextEncoder().encode(value).length <= 72,
-      "Use at most 72 UTF-8 bytes.",
-    ),
+  password: z.string().regex(/^\d{4}$/, "Use exactly 4 digits."),
 });
 export function AuthPage({ register = false }) {
   const { t } = useLanguage();
   const { user, loading, authenticate } = useAuth();
-  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const owner = params.get("shopkeeper") === "1";
+  const [visible, setVisible] = useState(false);
   const [error, setError] = useState("");
   const [emailFocused, setEmailFocused] = useState(false);
   const {
@@ -62,12 +57,19 @@ export function AuthPage({ register = false }) {
     setEmailFocused(false);
   };
   if (loading) return <Loading />;
-  if (user) return <Navigate to="/account" replace />;
+  if (user) {
+    const destination =
+      user.role === "shopkeeper"
+        ? "/shopkeeper"
+        : owner && user.role === "customer"
+          ? "/apply"
+          : "/account";
+    return <Navigate to={destination} replace />;
+  }
   async function submit(values) {
     setError("");
     try {
       await authenticate(register ? "register" : "login", values);
-      navigate("/account", { replace: true });
     } catch (err) {
       setError(errorMessage(err));
       err.response?.data?.errors?.forEach((issue) =>
@@ -77,40 +79,24 @@ export function AuthPage({ register = false }) {
   }
   return (
     <section className="container auth-layout">
-      <div className="auth-story">
-        <span className="eyebrow">
-          <T>{"Welcome to your neighborhood"}</T>
-        </span>
-        <h1>
-          <T>{register ? "Local starts" : "Good to have"}</T>
-          <br />
-          <em>
-            <T>{register ? "with you." : "you back."}</T>
-          </em>
-        </h1>
-        <p>
-          <T>
-            {
-              "A familiar shop. A friendly face. Your everyday essentials, a little easier."
-            }
-          </T>
-        </p>
-        <div className="security-note">
-          <ShieldCheck />{" "}
-          <T>{"Secure sign-in. Built around your community."}</T>
-        </div>
+      <div className="auth-story" aria-hidden="true">
+        <img src="/neighborhood.webp" alt="" width="1152" height="768" />
       </div>
       <div className="auth-card">
-        <h2>
-          <T>{register ? "Create your account" : "Sign in to LocalCart"}</T>
-        </h2>
-        <p>
-          <T>
-            {register
-              ? "Your next chapter of shopping local starts here."
-              : "Welcome back to your corner of the world."}
-          </T>
-        </p>
+        <h1>
+          {owner
+            ? t(register ? "Create owner account" : "Shopkeeper sign in")
+            : t(register ? "Create your account" : "Sign in to LocalCart")}
+        </h1>
+        {owner ? (
+          <p>{t("Sign in to manage your store or finish your application.")}</p>
+        ) : (
+          <Link className="owner-entry" to="/apply">
+            <Store size={19} />
+            {t("For shopkeepers")}
+            <ArrowUpRight size={17} />
+          </Link>
+        )}
         <Notice>{error}</Notice>
         <form onSubmit={handleSubmit(submit)} noValidate>
           {register && (
@@ -188,22 +174,27 @@ export function AuthPage({ register = false }) {
               {...bind("phone")}
             />
           )}
-          <Field
-            label="Password"
-            id="password"
-            type="password"
-            autoComplete={register ? "new-password" : "current-password"}
-            error={errors.password?.message}
-            {...bind("password")}
-          />
+          <div className="password-input">
+            <Field
+              label="Password"
+              id="password"
+              type={visible ? "text" : "password"}
+              inputMode={register ? "numeric" : undefined}
+              pattern={register ? "[0-9]{4}" : undefined}
+              autoComplete={register ? "new-password" : "current-password"}
+              error={errors.password?.message}
+              {...bind("password")}
+            />
+            <button
+              type="button"
+              aria-label={t(visible ? "Hide password" : "Show password")}
+              onClick={() => setVisible(!visible)}
+            >
+              {visible ? <EyeOff size={19} /> : <Eye size={19} />}
+            </button>
+          </div>
           {register && (
-            <small className="form-hint">
-              <T>
-                {
-                  "Use 12–72 characters. A longer, unique passphrase works well."
-                }
-              </T>
-            </small>
+            <small className="form-hint">{t("Use exactly 4 digits.")}</small>
           )}
           <Button type="submit" busy={isSubmitting}>
             <T>{register ? "Create account" : "Sign in"}</T>
@@ -216,19 +207,15 @@ export function AuthPage({ register = false }) {
               ? "Already part of the neighborhood?"
               : "New to LocalCart?"}
           </T>{" "}
-          <Link to={register ? "/login" : "/register"}>
+          <Link
+            to={
+              (register ? "/login" : "/register") +
+              (owner ? "?shopkeeper=1" : "")
+            }
+          >
             <T>{register ? "Sign in" : "Create an account"}</T>
           </Link>
         </p>
-        {register && (
-          <p className="form-hint">
-            <T>
-              {
-                "Shop owner? Create an account, then apply to bring your store online."
-              }
-            </T>
-          </p>
-        )}
       </div>
     </section>
   );

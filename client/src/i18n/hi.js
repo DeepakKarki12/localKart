@@ -1,5 +1,41 @@
 // Keys are the original interface text. User-entered content is never translated.
 export default {
+  "Main navigation": "मुख्य मेनू",
+  "Dashboard navigation": "डैशबोर्ड मेनू",
+  Menu: "मेनू",
+  Bookings: "बुकिंग",
+  Orders: "ऑर्डर",
+  "View queue": "कतार देखें",
+  "Shopping navigation": "खरीदारी मेनू",
+  "Set location": "जगह चुनें",
+  Home: "होम",
+  "My orders": "मेरे ऑर्डर",
+  "Bring your shop online": "अपनी दुकान ऑनलाइन लाएँ",
+  "Your favorite stores,": "आपकी पसंदीदा दुकानें,",
+  "just a tap away.": "बस एक टैप दूर।",
+  "Shop nearby for everyday essentials. Pick up in store or get delivery where available.":
+    "रोज़मर्रा का सामान पास की दुकानों से खरीदें। खुद ले जाएँ या उपलब्ध होने पर घर पर मँगाएँ।",
+  "Shop by category": "श्रेणी के अनुसार खरीदें",
+  "Stores near you": "आसपास की दुकानें",
+  "View all": "सभी देखें",
+  "Try another city or PIN code, or change your search.":
+    "दूसरा शहर या पिन कोड आज़माएँ, या अपनी खोज बदलें।",
+  "Show password": "पासवर्ड दिखाएँ",
+  "Hide password": "पासवर्ड छिपाएँ",
+  "Invalid email or password.": "ईमेल या पासवर्ड गलत है।",
+  "Too many sign-in attempts. Please try again in 15 minutes.":
+    "लॉग इन की बहुत कोशिशें हुई हैं। 15 मिनट बाद फिर कोशिश करें।",
+  "Shopkeeper sign in": "दुकानदार लॉग इन",
+  "Sign in to manage your store or finish your application.":
+    "दुकान संभालने या आवेदन पूरा करने के लिए लॉग इन करें।",
+  "Use your existing account or create one to apply for a store.":
+    "दुकान के लिए आवेदन करने के लिए मौजूदा खाते का इस्तेमाल करें या नया खाता बनाएँ।",
+  Shopkeeper: "दुकानदार",
+  "Store performance": "दुकान का प्रदर्शन",
+  "Review orders": "ऑर्डर देखें",
+  "Manage products": "उत्पाद संभालें",
+  "View store": "दुकान देखें",
+  "Choose an active category from this store.": "इस दुकान की कोई सक्रिय श्रेणी चुनें।",
   "Times use India Standard Time (IST, UTC+05:30).":
     "सभी समय भारतीय मानक समय (IST, UTC+05:30) में हैं।",
   "Choose a future date and time in IST.":
@@ -199,7 +235,8 @@ export default {
   Close: "बंद करें",
   Edit: "बदलें",
   Add: "जोड़ें",
-  Archive: "हटाएँ",
+  Archive: "संग्रहित करें",
+  Unarchive: "फिर से सक्रिय करें",
   "Remove photo": "फ़ोटो हटाएँ",
   "One image · up to 5 MB · compressed before upload":
     "एक तस्वीर · अधिकतम 5 MB · अपलोड से पहले आकार कम किया जाएगा",
@@ -240,8 +277,7 @@ export default {
   "Mobile number": "मोबाइल नंबर",
   Password: "पासवर्ड",
   "Use Gmail · Enter to select": "Gmail चुनने के लिए Enter दबाएँ",
-  "Use 12–72 characters. A longer, unique passphrase works well.":
-    "12–72 अक्षर इस्तेमाल करें। लंबा और अलग पासवर्ड रखें।",
+  "Use exactly 4 digits.": "ठीक 4 अंक डालें।",
   "Shop owner? Create an account, then apply to bring your store online.":
     "दुकानदार हैं? खाता बनाएँ, फिर दुकान ऑनलाइन लाने के लिए आवेदन करें।",
   "Already have an account? Sign in": "पहले से खाता है? लॉग इन करें",
@@ -252,7 +288,6 @@ export default {
   "Enter a valid 10-digit Indian mobile number.":
     "सही 10 अंकों का भारतीय मोबाइल नंबर डालें।",
   "Enter a valid Indian mobile number.": "सही भारतीय मोबाइल नंबर डालें।",
-  "Use at least 12 characters.": "कम से कम 12 अक्षर इस्तेमाल करें।",
   "A little closer to your neighborhood": "अपने मोहल्ले के और करीब",
   "Your favorite": "आपकी पसंदीदा",
   "local stores.": "पास की दुकानें।",
@@ -546,7 +581,7 @@ export default {
   "Available to new orders; pending orders are already reserved.":
     "नए ऑर्डर के लिए उपलब्ध; लंबित ऑर्डर का स्टॉक पहले से आरक्षित है।",
   "Listing status": "उत्पाद की स्थिति",
-  Archived: "हटाया गया",
+  Archived: "संग्रहित",
   "Shared catalog image": "साझा कैटलॉग की तस्वीर",
   "No shared image": "कोई साझा तस्वीर नहीं",
   "Search branded product name": "ब्रांड वाले उत्पाद का नाम खोजें",

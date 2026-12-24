@@ -2,7 +2,7 @@ import { useLanguage } from "../../i18n/LanguageContext";
 import { T } from "../../i18n/LanguageContext";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Store, ArrowRight, MapPin } from "lucide-react";
+import { Store, ArrowRight, MapPin, X } from "lucide-react";
 import { useCommerce } from "../../context/CommerceContext";
 import {
   useData,
@@ -11,15 +11,18 @@ import {
   QueryState,
   PageHeading,
 } from "../../components/MarketUI";
-import { LocationPicker } from "../../components/LocationPicker";
 import { shopOpen, distanceKm, money } from "../../utils/format";
 export function ShopCard({ shop, coordinates }) {
   const status = shopOpen(shop);
   const distance = distanceKm(coordinates, shop.coordinates);
   return (
     <Link className="store-card" to={`/shop/${shop.slug}`}>
-      <div className="store-cover">
-        <Image image={shop.image} alt={shop.name} />
+      <div className="store-cover" data-business={shop.businessType}>
+        <Image
+          image={shop.image}
+          alt={shop.name}
+          businessType={shop.businessType || "RETAIL"}
+        />
         <span className={`store-open ${status.open ? "" : "closed"}`}>
           <T>{status.text}</T>
         </span>
@@ -59,7 +62,14 @@ export function ShopCard({ shop, coordinates }) {
           </span>
         </div>
         <div className="store-bottom">
-          <T>{"Visit your neighborhood store"}</T> <ArrowRight size={17} />
+          <T>
+            {shop.businessType === "CLASSES"
+              ? "Explore classes"
+              : shop.businessType === "BARBER"
+                ? "View queue"
+                : "View store"}
+          </T>{" "}
+          <ArrowRight size={17} />
         </div>
       </div>
     </Link>
@@ -93,50 +103,59 @@ export function Shops({ preview = false, businessType }) {
     >
       {preview ? (
         <div className="section-title">
-          <div>
-            <span className="eyebrow">
-              <T>{"Shop closer to home"}</T>
-            </span>
-            <h2>
-              <T>{"Your neighborhood favorites"}</T>
-            </h2>
-          </div>
+          <h2>{t("Stores near you")}</h2>
           <Link className="text-link" to="/shops">
-            <T>{"Explore all stores"}</T> <ArrowRight size={15} />
+            {t("View all")} <ArrowRight size={15} />
           </Link>
         </div>
       ) : (
         <>
           <PageHeading
-            eyebrow="Independent shops. Everyday essentials."
+            eyebrow={
+              businessType === "BARBER"
+                ? "Barber appointments"
+                : "Independent shops. Everyday essentials."
+            }
             title={t(
               businessType === "BARBER"
                 ? "Find a barber"
                 : "Good things, nearby.",
             )}
           >
-            <LocationPicker />
+            <img
+              className="heading-art"
+              src={businessType === "BARBER" ? "/barber.webp" : "/retail.webp"}
+              alt=""
+            />
           </PageHeading>
+          {routeParams.get("category") && (
+            <Link className="category-filter" to="/shops">
+              {t(routeParams.get("category"))}
+              <X size={15} />
+            </Link>
+          )}
           <div className="search-bar">
             <Store size={20} />
             <input
               aria-label={t("Search stores")}
-              placeholder={t("Search neighborhood stores…")}
+              placeholder={t("Search stores")}
               value={search}
               onChange={(event) => {
                 setSearch(event.target.value);
                 setPage(1);
               }}
             />
-            <Link to="/search">
-              <T>{"Search products instead →"}</T>
-            </Link>
+            {!businessType && (
+              <Link to="/search">
+                <T>{"Search products instead →"}</T>
+              </Link>
+            )}
           </div>
           <p className="muted">
             <T>
-              {
-                "Only approved participating stores are listed. Preparation times are store estimates, subject to confirmation."
-              }
+              {businessType === "BARBER"
+                ? "Join from home. Track your turn live."
+                : "Only approved participating stores are listed. Preparation times are store estimates, subject to confirmation."}
             </T>
           </p>
         </>
@@ -154,20 +173,14 @@ export function Shops({ preview = false, businessType }) {
           </div>
         ) : (
           <div className="empty">
-            <Store size={36} />
-            <h3>
-              <T>{"No participating stores here yet"}</T>
-            </h3>
-            <p>
-              <T>
-                {
-                  "Try another city or PIN code. Local shopkeepers can apply to join."
-                }
-              </T>
-            </p>
-            <Link className="button secondary" to="/apply">
-              <T>{"Bring your store online"}</T>
-            </Link>
+            {preview && <img src="/retail.webp" alt="" />}
+            <h3>{t("No participating stores here yet")}</h3>
+            <p>{t("Try another city or PIN code, or change your search.")}</p>
+            {routeParams.get("category") && (
+              <Link className="button secondary" to="/shops">
+                {t("Explore all stores")}
+              </Link>
+            )}
           </div>
         )}
       </QueryState>
@@ -180,7 +193,8 @@ export function Shops({ preview = false, businessType }) {
 export function SearchProducts() {
   const { t } = useLanguage();
   const { location } = useCommerce();
-  const [search, setSearch] = useState("");
+  const [routeParams, setRouteParams] = useSearchParams();
+  const search = routeParams.get("q") || "";
   const [page, setPage] = useState(1);
   const params = new URLSearchParams({
     page,
@@ -200,21 +214,19 @@ export function SearchProducts() {
     <section className="container market-page">
       <PageHeading
         eyebrow="Find it around the corner"
-        title={t("One search. Local options.")}
-      >
-        <LocationPicker />
-      </PageHeading>
+        title={t("Search products across stores")}
+      />
       <input
         className="search-input"
         value={search}
         placeholder={t("Search milk, rice, stationery…")}
         aria-label={t("Search products across stores")}
         onChange={(event) => {
-          setSearch(event.target.value);
+          setRouteParams({ q: event.target.value }, { replace: true });
           setPage(1);
         }}
       />
-      {search.length < 2 ? (
+      {search.trim().length < 2 ? (
         <div className="empty">
           <T>
             {

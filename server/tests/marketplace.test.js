@@ -36,7 +36,7 @@ let mongo,
   category,
   product,
   pickup;
-const password = "secure-password-for-testing";
+const password = "0219";
 const env = {
   JWT_SECRET: "test-marketplace-secret-longer-than-thirty-two-characters",
   CLIENT_URL: "http://localhost:5173",
@@ -241,6 +241,20 @@ test("Phase 3: categories, product creation/editing and cross-shop ownership pro
     .delete(`/api/categories/${category._id}`)
     .set(auth(owner.token))
     .expect(409);
+  await request(app)
+    .delete(`/api/products/${product._id}`)
+    .set(auth(owner.token))
+    .expect(200);
+  await request(app)
+    .delete(`/api/categories/${category._id}`)
+    .set(auth(owner.token))
+    .expect(200);
+  const restore = (path) =>
+    request(app).patch(path).set(auth(owner.token)).send({ active: true });
+  await restore(`/api/products/${product._id}`).expect(400);
+  const restored = await restore(`/api/categories/${category._id}`).expect(200);
+  assert.equal(restored.body.category.slug, category.slug);
+  await restore(`/api/products/${product._id}`).expect(200);
   await request(app)
     .patch(`/api/products/${product._id}`)
     .set(auth(owner.token))
@@ -949,6 +963,17 @@ test("optional MRP and availability-only inventory work while out-of-stock and a
     .set(auth(owner.token))
     .expect(200);
   await request(app).get(`/api/products/${item._id}`).expect(404);
+  const restore = (token) =>
+    request(app)
+      .patch(`/api/products/${item._id}`)
+      .set(auth(token))
+      .send({ active: true });
+  await restore(other.token).expect(403);
+  const restored = (await restore(owner.token).expect(200)).body.product;
+  assert.equal(restored.active, true);
+  assert.equal(restored.availabilityStatus, "OUT_OF_STOCK");
+  assert.equal(restored.price, item.price);
+  await request(app).get(`/api/products/${item._id}`).expect(200);
 });
 test("missing Cloudinary configuration fails explicitly without saving an upload asset", async () => {
   const isolated = createApp(env);

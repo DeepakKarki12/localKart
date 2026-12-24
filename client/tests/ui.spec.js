@@ -1,5 +1,34 @@
 import { test, expect } from "@playwright/test";
 
+test("mobile shopkeeper access and four-digit registration", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/login");
+  await expect(page.locator(".service-nav, .mobile-nav")).toHaveCount(0);
+  const forOwners = page.getByRole("link", { name: "For shopkeepers" });
+  await expect(forOwners).toBeInViewport();
+  await forOwners.click();
+  await expect(page.locator(".service-nav")).toHaveCount(0);
+  await page.getByRole("link", { name: "Create owner account" }).click();
+  await page.getByLabel("Full name").fill("Store Owner");
+  await page.getByLabel("Email address").fill("new-owner@localcart.test");
+  await page.getByLabel("Mobile number").fill("9876543210");
+  const password = page.getByLabel("Password", { exact: true });
+  await expect(password).toHaveAttribute("inputmode", "numeric");
+  await password.fill("123a");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page.locator("#password-error")).toHaveText(
+    "Use exactly 4 digits.",
+  );
+  await password.fill("0274");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Store application" }),
+  ).toBeVisible();
+  await expect(page.locator(".service-nav")).toHaveCount(0);
+});
+
 test("English and Hindi switch immediately, preserve form input, persist after reload and fit mobile", async ({
   page,
 }) => {
