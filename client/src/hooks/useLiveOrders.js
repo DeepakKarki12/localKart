@@ -9,7 +9,7 @@ export function useLiveOrders() {
   const cache = useQueryClient();
   const { notify } = useCommerce();
   useEffect(() => {
-    if (!user) return;
+    if (!user || import.meta.env.VITE_POLL_ONLY === "true") return;
     const base = new URL(api.defaults.baseURL, window.location.origin);
     const socket = io(base.origin, {
       path: "/socket.io",

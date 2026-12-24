@@ -8,6 +8,8 @@ import { createApp } from "../app.js";
 import { connectDatabase, requireTransactions } from "../config/database.js";
 import { User } from "../models/User.js";
 import { Session } from "../models/Session.js";
+import { RateLimitCounter } from "../models/RateLimitCounter.js";
+import { MongoRateLimitStore } from "../services/rate-limit-store.js";
 let mongo, app, token, cookie, customerId;
 const customer = {
   name: "Asha Sharma",
@@ -19,7 +21,7 @@ before(
   async () => {
     mongo = await MongoMemoryServer.create();
     await connectDatabase(mongo.getUri());
-    await Promise.all([User.init(), Session.init()]);
+    await Promise.all([User.init(), Session.init(), RateLimitCounter.init()]);
     app = createApp({
       JWT_SECRET: "test-secret-that-is-longer-than-thirty-two-characters",
       CLIENT_URL: "http://localhost:5173",
@@ -106,6 +108,7 @@ test("me requires valid authentication and does not expose secrets", async () =>
     .expect(200);
   assert.equal(response.body.user.email, customer.email);
   assert.equal(response.body.user.passwordHash, undefined);
+  assert.equal(response.headers["cache-control"], "no-store");
 });
 test("failed PIN attempts are limited per account across email casing", async () => {
   const attempt = (email) =>
@@ -191,6 +194,7 @@ test("untrusted origins, cross-site requests, invalid JSON and unknown routes fa
 });
 test("password-attempt throttling does not consume the valid refresh-session budget", async () => {
   await User.findByIdAndUpdate(customerId, { accountStatus: "active" });
+  await RateLimitCounter.deleteMany({});
   const isolated = createApp({
     JWT_SECRET: "test-secret-that-is-longer-than-thirty-two-characters",
     CLIENT_URL: "http://localhost:5173",
@@ -200,12 +204,13 @@ test("password-attempt throttling does not consume the valid refresh-session bud
     .post("/api/auth/login")
     .send({ email: customer.email, password: customer.password })
     .expect(200);
+  // Alternate instances to verify all replicas share one durable budget.
   for (let i = 0; i < 39; i++)
-    await request(isolated)
+    await request(i % 2 ? isolated : app)
       .post("/api/auth/login")
       .send({ email: "invalid", password: "wrong" })
       .expect(400);
-  const throttled = await request(isolated)
+  const throttled = await request(app)
     .post("/api/auth/login")
     .send({ email: "invalid", password: "wrong" })
     .expect(429);
@@ -220,4 +225,22 @@ test("standalone MongoDB is rejected by the marketplace startup transaction chec
     () => requireTransactions(),
     (error) => /replica set/.test(error.message),
   );
+});
+
+test("rate limit increments are atomic, namespaced and expire", async () => {
+  const a = new MongoRateLimitStore("test-atomic", "test-key");
+  const b = new MongoRateLimitStore("test-atomic", "test-key");
+  const independent = new MongoRateLimitStore("test-other", "test-key");
+  for (const store of [a, b, independent]) store.init({ windowMs: 3600000 });
+  const results = await Promise.all(
+    Array.from({ length: 25 }, (_, i) => (i % 2 ? a : b).increment("client")),
+  );
+  assert.deepEqual(
+    results.map((r) => r.totalHits).sort((a, b) => a - b),
+    Array.from({ length: 25 }, (_, i) => i + 1),
+  );
+  assert.equal((await independent.increment("client")).totalHits, 1);
+  assert.ok(results[0].resetTime > new Date());
+  await a.resetKey("client");
+  assert.equal((await b.increment("client")).totalHits, 1);
 });

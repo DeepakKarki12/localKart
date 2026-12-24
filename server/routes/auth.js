@@ -1,5 +1,7 @@
 import { Router } from "express";
 import rateLimit from "express-rate-limit";
+import { z } from "zod";
+import { MongoRateLimitStore } from "../services/rate-limit-store.js";
 import { authController } from "../controllers/auth.js";
 import { authenticate } from "../middleware/auth.js";
 export function authRoutes(env) {
@@ -12,6 +14,7 @@ export function authRoutes(env) {
   const credentialsLimit = rateLimit({
     windowMs: 15 * 60 * 1000,
     limit: 40,
+    store: new MongoRateLimitStore("credentials-ip", env.JWT_SECRET),
     standardHeaders: "draft-8",
     legacyHeaders: false,
     message: {
@@ -21,6 +24,7 @@ export function authRoutes(env) {
   const pinLimit = rateLimit({
     windowMs: 15 * 60 * 1000,
     limit: 5,
+    store: new MongoRateLimitStore("login-pin", env.JWT_SECRET),
     skip: ({ body }) =>
       typeof body?.email !== "string" ||
       typeof body.password !== "string" ||
@@ -36,14 +40,29 @@ export function authRoutes(env) {
   const refreshLimit = rateLimit({
     windowMs: 15 * 60000,
     limit: 300,
+    store: new MongoRateLimitStore("refresh-ip", env.JWT_SECRET),
     standardHeaders: "draft-8",
     legacyHeaders: false,
     message: {
       message: "Too many session requests. Please wait before trying again.",
     },
   });
+  // Per-account ceiling complements the IP limit across multiple source addresses.
+  const emailSchema = z.email().max(254);
+  const accountLimit = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 20,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    store: new MongoRateLimitStore("login-account", env.JWT_SECRET),
+    skip: (req) => !emailSchema.safeParse(req.body?.email).success,
+    keyGenerator: (req) => req.body.email.toLowerCase(),
+    message: {
+      message: "Too many sign-in attempts. Please try again in 15 minutes.",
+    },
+  });
   router.post("/register", credentialsLimit, controller.register);
-  router.post("/login", credentialsLimit, pinLimit, controller.login);
+  router.post("/login", credentialsLimit, accountLimit, pinLimit, controller.login);
   router.post("/refresh", refreshLimit, controller.refresh);
   router.post("/logout", controller.logout);
   router.get("/me", authenticate(env.JWT_SECRET), controller.me);

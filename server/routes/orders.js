@@ -2,6 +2,7 @@ import { Router } from "express";
 import mongoose from "mongoose";
 import { z } from "zod";
 import rateLimit from "express-rate-limit";
+import { MongoRateLimitStore } from "../services/rate-limit-store.js";
 import { Order, Shop } from "../models/marketplace.js";
 import { authenticate, requireRole } from "../middleware/auth.js";
 import { ownShop } from "../middleware/ownership.js";
@@ -106,6 +107,7 @@ export function ordersRoutes(env) {
   const attempts = rateLimit({
     windowMs: 15 * 60000,
     limit: 20,
+    store: new MongoRateLimitStore("pickup-attempts", env.JWT_SECRET),
     standardHeaders: "draft-8",
     legacyHeaders: false,
     keyGenerator: (req) => `${req.user.id}:${req.params.id}`,
@@ -144,8 +146,8 @@ export function ordersRoutes(env) {
   });
   router.post(
     "/orders/:id/verify-pickup",
-    attempts,
     requireRole("shopkeeper", "admin"),
+    attempts,
     async (req, res) => {
       const values = z
         .object({

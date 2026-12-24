@@ -2,6 +2,7 @@ import jwt from "jsonwebtoken";
 import { User } from "../models/User.js";
 export function authenticate(secret) {
   return async (req, res, next) => {
+    res.set("Cache-Control", "no-store");
     try {
       const header = req.get("authorization") || "";
       if (!header.startsWith("Bearer "))
