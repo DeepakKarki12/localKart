@@ -1,0 +1,359 @@
+:root[data-theme="winter"] {
+  --ink: #102f4a;
+  --green: #07658d;
+  --deep: #104669;
+  --muted: #4c6578;
+  --line: #d6e6f0;
+  --wash: #e3f3fe;
+  --shadow: 0 3px 6px #03112b14, 0 12px 30px #03112b24;
+  --ice: #a5e9ff;
+  background: #0b2444;
+}
+/* The sky and both layers of snow sit behind the page, including the hero. */
+[data-theme="winter"] body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  background:
+    radial-gradient(ellipse at 85% 12%, #13719699, transparent 57%),
+    radial-gradient(ellipse at 8% 99%, #255d9999, transparent 58%),
+    linear-gradient(155deg, #0a2141, #123b64 52%, #092343);
+}
+[data-theme="winter"] .site-header {
+  background: #061d39bd;
+  border-color: #ffffff29;
+}
+[data-theme="winter"] .service-nav {
+  border-color: #ffffff26;
+  background: #103d624d;
+}
+[data-theme="winter"] :is(.nav, .nav .location-trigger, .brand) {
+  color: white;
+}
+[data-theme="winter"] .brand strong {
+  color: #ff996e;
+}
+[data-theme="winter"] :is(.service-links a, .footer, .location-trigger small) {
+  color: #d8edff;
+}
+[data-theme="winter"] :is(.header-location, .footer, .language-selector) {
+  border-color: #ffffff40;
+}
+[data-theme="winter"]
+  :is(
+    .service-links a.active,
+    .service-links a:hover,
+    .nav a:not(.button):hover,
+    .footer a:hover,
+    .footer-owner,
+    .nav .owner-link,
+    .location-trigger svg:first-child,
+    .language-selector
+  ) {
+  color: var(--ice);
+}
+[data-theme="winter"] .service-links a:is(.active, :hover) {
+  border-color: currentColor;
+}
+[data-theme="winter"] :is(.location-panel, .language-selector option) {
+  color: var(--ink);
+  background: white;
+}
+[data-theme="winter"] .language-selector:focus-within {
+  outline-color: var(--ice);
+}
+[data-theme="winter"] .hero-search:focus-within {
+  outline-color: var(--ice);
+}
+/* Only text sitting directly on the sky needs light foreground colors. */
+[data-theme="winter"]
+  :is(
+    .home .section-title,
+    .home-stores .section-title,
+    .market-page > .page-heading,
+    .market-page > .booking-section-heading,
+    .market-page > .pagination,
+    .account h1,
+    .loading
+  ) {
+  color: white;
+  text-shadow: 0 1px 5px #082346;
+}
+[data-theme="winter"]
+  :is(
+    .home .section-title .text-link,
+    .home-stores .section-title .text-link,
+    .market-page > .text-link,
+    .market-page > .page-heading .eyebrow
+  ) {
+  color: var(--ice);
+}
+[data-theme="winter"] .market-page > .muted {
+  color: #e1f3ff;
+  text-shadow:
+    0 0 3px #082346,
+    0 1px 4px #082346;
+}
+[data-theme="winter"] .market-page > .page-heading:has(.heading-art) {
+  background: linear-gradient(110deg, #09244ebd, #14578599 60%, #68bbd988);
+  box-shadow:
+    inset 0 0 0 1px #c8eaff40,
+    var(--shadow);
+}
+[data-theme="winter"] .market-page > .hours {
+  background: var(--wash);
+}
+[data-theme="winter"] .market-page > .hours p {
+  color: var(--muted);
+}
+[data-theme="winter"] .button:not(.secondary, .danger) {
+  --face: #137ba2;
+  --base: #065880;
+  --rim: #115e84;
+  --edge: #063853;
+}
+[data-theme="winter"] .dashboard {
+  background: transparent;
+}
+[data-theme="winter"] .dashboard-content {
+  background: #d3ecffdb;
+}
+[data-theme="winter"] .dashboard-sidebar {
+  background: linear-gradient(155deg, #113e65c9, #061d39e6 85%);
+}
+[data-theme="winter"] .dashboard-sidebar nav a.active {
+  color: #0d3852;
+  background: #d7f0ff;
+  box-shadow: 0 3px 0 #94c9e7;
+}
+[data-theme="winter"] .hero {
+  background: linear-gradient(105deg, #0a2e56ad 10%, #17578791 45%, #76c5eb);
+  box-shadow: var(--shadow);
+  outline: 1px solid #d2edff4d;
+  outline-offset: -1px;
+  grid-template-columns: 1fr 1fr;
+  min-height: clamp(355px, 34vw, 430px);
+}
+[data-theme="winter"] .hero::before,
+[data-theme="winter"] .hero::after {
+  display: none;
+}
+[data-theme="winter"] .hero-copy h1 {
+  color: white;
+  text-shadow: 0 2px 12px #06254a80;
+}
+[data-theme="winter"] .hero-copy em {
+  color: var(--ice);
+}
+[data-theme="winter"] .hero-copy p {
+  color: #eef8ff;
+  text-shadow: 0 1px 5px #06254a;
+  max-width: 430px;
+}
+[data-theme="winter"] .hero-search {
+  border-color: #d1e5f2;
+  box-shadow: 0 10px 24px #15436618;
+}
+.winter-scene {
+  position: absolute;
+  inset: 0 0 0 42%;
+  z-index: -1;
+  mask-image: linear-gradient(90deg, transparent 4%, black 35%);
+}
+.winter-scene img,
+.scene-snow,
+.ambient-snow {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.winter-scene img {
+  object-fit: cover;
+  object-position: 56% center;
+  filter: none;
+}
+.ambient-snow {
+  position: fixed;
+  z-index: -1;
+  overflow: hidden;
+}
+/* Different tile widths and fall speeds keep the two depths out of sync. */
+.ambient-snow::before,
+.ambient-snow::after {
+  content: "";
+  position: absolute;
+  inset: -420px -60px 0;
+  background:
+    radial-gradient(circle at 23px 45px, #ffffffcf 1px, transparent 2px),
+    radial-gradient(circle at 180px 250px, #d8f3ffaa 1px, transparent 2px),
+    radial-gradient(circle at 85px 137px, #ffffff95 1px, transparent 2px),
+    radial-gradient(circle at 227px 123px, #edfaffdb 1.5px, transparent 3px),
+    radial-gradient(circle at 165px 72px, #ffffff78 1px, transparent 2px),
+    radial-gradient(circle at 47px 267px, #c9edffbd 1px, transparent 2.5px),
+    radial-gradient(circle at 145px 356px, #ffffff9c 1px, transparent 2px),
+    radial-gradient(circle at 255px 385px, #d0edff80 1.5px, transparent 2.5px);
+  background-size: 281px 420px;
+  animation: snow-drift 16s linear infinite;
+}
+.ambient-snow::after {
+  background: url("/snowflakes.svg") repeat;
+  animation: snow-drift 8s linear -3s infinite;
+}
+@keyframes snow-drift {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  25% {
+    transform: translate3d(24px, 105px, 0);
+  }
+  75% {
+    transform: translate3d(-16px, 315px, 0);
+  }
+  100% {
+    transform: translate3d(0, 420px, 0);
+  }
+}
+[data-theme="winter"] .auth-story {
+  position: relative;
+  isolation: isolate;
+  background: #e8f6ff;
+}
+.auth-story .winter-scene {
+  inset: 0;
+  mask-image: none;
+}
+.auth-story .winter-scene img {
+  object-position: 63% center;
+}
+.snow-control {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  color: #e8f9ff;
+  padding: 8px 6px;
+  border-radius: 12px;
+  background: #81dbff2b;
+}
+.snow-control:hover {
+  background: #81dbff4d;
+}
+.password-page {
+  max-width: 615px;
+}
+.password-page .panel {
+  margin-top: 18px;
+  overflow-wrap: anywhere;
+}
+.password-page h1 {
+  font-size: clamp(24px, 3vw, 32px);
+  margin-bottom: 6px;
+}
+.password-page .market-form {
+  display: grid;
+  gap: 18px;
+  margin-top: 24px;
+}
+.password-page .market-form > .button {
+  margin: 0;
+}
+.dashboard-sidebar h2,
+.auth-card h1 {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1200px) {
+  .nav,
+  .nav nav {
+    gap: 0 12px;
+  }
+  .nav .brand {
+    font-size: 21px;
+  }
+}
+@media (min-width: 1061px) and (max-width: 1110px) {
+  .nav .location-trigger > span {
+    max-width: 108px;
+  }
+}
+@media (max-width: 740px) {
+  [data-theme="winter"] .hero {
+    grid-template-columns: minmax(0, 1fr);
+    background: linear-gradient(#10376099, #175687a6 46%, #81c8e9 75%);
+    padding-bottom: 0;
+  }
+  .hero .winter-scene {
+    position: relative;
+    inset: auto;
+    margin: -8px -20px 0;
+    height: clamp(210px, 65vw, 320px);
+    mask-image: linear-gradient(transparent, black 23%);
+  }
+  .hero .winter-scene img {
+    object-position: 50% 47%;
+  }
+  [data-theme="winter"] .hero-copy p {
+    max-width: 360px;
+  }
+}
+@media (max-width: 700px) {
+  [data-theme="winter"] .nav .nav-account {
+    color: var(--ice);
+    background: #81dbff2b;
+  }
+  .nav {
+    gap: 0 5px;
+  }
+  .nav nav {
+    gap: 6px;
+  }
+  .nav .brand {
+    font-size: clamp(14px, 4.4vw, 21px);
+  }
+  .snow-control {
+    padding: 8px 4px;
+  }
+}
+@media (max-width: 440px) {
+  .nav:has(.owner-link) .nav-account span {
+    display: none;
+  }
+  .nav:has(.owner-link) .nav-account svg {
+    display: block;
+  }
+  .nav:has(.owner-link) .nav-account {
+    padding: 0;
+    width: 33px;
+  }
+  .nav:has(.workspace-link) .brand {
+    font-size: 4vw;
+  }
+}
+@media (max-width: 390px) {
+  .nav nav {
+    gap: 2px;
+  }
+  .nav .language-selector {
+    padding: 6px;
+  }
+}
+@media (max-width: 410px) {
+  .nav:has(.workspace-link) .brand-icon {
+    display: none;
+  }
+}
+@media (max-width: 355px) {
+  .nav:has(.cart-nav) .brand-icon {
+    display: none;
+  }
+  .nav .snow-control svg + svg {
+    display: none;
+  }
+}
+@media (max-width: 365px) {
+  .hero .winter-scene {
+    margin-inline: -14px;
+  }
+}

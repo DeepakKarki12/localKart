@@ -24,7 +24,7 @@ If credentials are absent, storefront placeholders work and upload requests retu
 2. The browser downsizes to a maximum 1200×1200 bounding box and encodes WebP at quality 78. This reduces upload bandwidth. Client checks are conveniences, not authorization.
 3. The API authenticates the user, loads the target record and verifies ownership before parsing a file. Products require an approved active shop; pending owners can upload their application shop photo. Only admins can upload shared catalog photos.
 4. Multer permits one file with no extra fields. Sharp decodes actual content, rejects unsupported/animated images and images above 20 megapixels, strips metadata and normalizes to WebP within 1200×1200. The MIME header alone is not trusted. Sharp uses one processing thread and a 16 MB cache; at most two upload requests are admitted per process.
-5. The backend uploads the compressed buffer under a unique `localcart/<type>/<record-id>/<uuid>` public ID. It never overwrites another asset.
+5. The backend uploads the compressed buffer under a unique `thehometownkart/<type>/<record-id>/<uuid>` public ID. It never overwrites another asset.
 6. The database transaction attaches the new metadata and retires the old asset only after upload succeeds. A failed attachment retains the previous photo and queues the new asset for cleanup.
 7. The browser requests images directly from Cloudinary's CDN: **320×320 thumbnails** and **960×960 details**, padded to a square with automatic quality and format selection. No image download route proxies CDN traffic through Express.
 

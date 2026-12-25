@@ -8,6 +8,7 @@ import { z } from "zod";
 import { ArrowRight, ArrowUpRight, Eye, EyeOff, Store } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { Button, Field, Loading, Notice } from "../../components/UI";
+import { MarketScene } from "../../components/Snowfall";
 import { errorMessage } from "../../services/api";
 const loginSchema = z.object({
   email: z.email("Enter a valid email address."),
@@ -21,7 +22,7 @@ const registerSchema = loginSchema.extend({
   password: z.string().regex(/^\d{4}$/, "Use exactly 4 digits."),
 });
 export function AuthPage({ register = false }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { user, loading, authenticate } = useAuth();
   const [params] = useSearchParams();
   const owner = params.get("shopkeeper") === "1";
@@ -69,7 +70,10 @@ export function AuthPage({ register = false }) {
   async function submit(values) {
     setError("");
     try {
-      await authenticate(register ? "register" : "login", values);
+      await authenticate(
+        register ? "register" : "login",
+        register ? { ...values, language } : values,
+      );
     } catch (err) {
       setError(errorMessage(err));
       err.response?.data?.errors?.forEach((issue) =>
@@ -80,13 +84,15 @@ export function AuthPage({ register = false }) {
   return (
     <section className="container auth-layout">
       <div className="auth-story" aria-hidden="true">
-        <img src="/neighborhood.webp" alt="" width="1152" height="768" />
+        <MarketScene />
       </div>
       <div className="auth-card">
         <h1>
           {owner
             ? t(register ? "Create owner account" : "Shopkeeper sign in")
-            : t(register ? "Create your account" : "Sign in to LocalCart")}
+            : t(
+                register ? "Create your account" : "Sign in to TheHometownKart",
+              )}
         </h1>
         {owner ? (
           <p>{t("Sign in to manage your store or finish your application.")}</p>
@@ -205,7 +211,7 @@ export function AuthPage({ register = false }) {
           <T>
             {register
               ? "Already part of the neighborhood?"
-              : "New to LocalCart?"}
+              : "New to TheHometownKart?"}
           </T>{" "}
           <Link
             to={

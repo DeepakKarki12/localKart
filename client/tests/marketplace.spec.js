@@ -39,7 +39,7 @@ test("desktop: application, physical approval, inventory, customer checkout, liv
   const errors = [];
   for (const page of [owner, admin, buyer])
     page.on("pageerror", (error) => errors.push(error.message));
-  await register(owner, "owner@localcart.test", "Meera Shopkeeper");
+  await register(owner, "owner@thehometownkart.test", "Meera Shopkeeper");
   await owner.goto("/apply");
   for (const [label, value] of [
     ["Shop name", "Meera Neighborhood Groceries"],
@@ -59,7 +59,7 @@ test("desktop: application, physical approval, inventory, customer checkout, liv
   await expect(
     owner.getByText("PENDING APPROVAL", { exact: true }),
   ).toBeVisible();
-  await login(admin, "admin@localcart.test", "test-admin-password-123");
+  await login(admin, "admin@thehometownkart.test", "test-admin-password-123");
   await admin.goto("/admin/shops");
   await admin
     .getByRole("row")
@@ -110,7 +110,7 @@ test("desktop: application, physical approval, inventory, customer checkout, liv
   await restore.click();
   await expect(archive).toBeVisible();
   await owner.setViewportSize({ width: 1280, height: 720 });
-  await register(buyer, "buyer@localcart.test", "Asha Customer");
+  await register(buyer, "buyer@thehometownkart.test", "Asha Customer");
   await buyer.goto("/shops");
   await buyer
     .getByRole("link", { name: /Meera Neighborhood Groceries/ })
@@ -262,7 +262,7 @@ test("mobile: landing, location, browsing, single-store basket and profile have 
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await prompt.getByRole("link", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(/\/login$/);
-  await register(page, "mobile@localcart.test", "Mobile Customer");
+  await register(page, "mobile@thehometownkart.test", "Mobile Customer");
   await page.goto("/shops");
   await page
     .getByRole("link", { name: /Meera Neighborhood Groceries/ })
@@ -298,7 +298,7 @@ test("guests can open sign-in prompts for zero-stock and closed-store items with
   const ownerContext = await browser.newContext();
   const loginResponse = await ownerContext.request.post("/api/auth/login", {
     data: {
-      email: "owner@localcart.test",
+      email: "owner@thehometownkart.test",
       password: "0317",
     },
   });
@@ -369,7 +369,7 @@ test("guests can open sign-in prompts for zero-stock and closed-store items with
     await expect(
       guest.getByRole("dialog", { name: "Sign in to buy" }),
     ).toBeVisible();
-    await login(customer, "buyer@localcart.test", "0317");
+    await login(customer, "buyer@thehometownkart.test", "0317");
     await customer.goto(`/shop/${shop.slug}`);
     await expect(
       customer.getByRole("button", { name: "Out of stock", exact: true }),
@@ -416,7 +416,7 @@ test("shopkeepers can edit and bulk-update availability through refresh, while a
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await login(page, "owner@localcart.test", "0317", "/shopkeeper");
+  await login(page, "owner@thehometownkart.test", "0317", "/shopkeeper");
   await page.goto("/shopkeeper/products");
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page
@@ -462,7 +462,7 @@ test("shopkeepers can edit and bulk-update availability through refresh, while a
       (
         await context.request.post("/api/auth/login", {
           data: {
-            email: "buyer@localcart.test",
+            email: "buyer@thehometownkart.test",
             password: "0317",
           },
         })
@@ -513,7 +513,7 @@ test("stock limits cap product selection, repeated additions, basket increments 
   const { accessToken } = await (
     await owner.request.post("/api/auth/login", {
       data: {
-        email: "owner@localcart.test",
+        email: "owner@thehometownkart.test",
         password: "0317",
       },
     })
@@ -557,7 +557,7 @@ test("stock limits cap product selection, repeated additions, basket increments 
         })
       ).ok(),
     ).toBe(true);
-    await login(page, "buyer@localcart.test", "0317");
+    await login(page, "buyer@thehometownkart.test", "0317");
     await page.goto(`/shop/${shop.slug}`);
     await page.getByRole("button", { name: "Add", exact: true }).click();
     await page

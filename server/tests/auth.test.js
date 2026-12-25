@@ -244,3 +244,78 @@ test("rate limit increments are atomic, namespaced and expire", async () => {
   await a.resetKey("client");
   assert.equal((await b.increment("client")).totalHits, 1);
 });
+
+test("account language is private to the account and persists at sign-in", async () => {
+  await RateLimitCounter.deleteMany({});
+  const data = { ...customer, email: "language@example.com", language: "hi" };
+  const signup = await request(app)
+    .post("/api/auth/register")
+    .send(data)
+    .expect(201);
+  assert.equal(signup.body.user.language, "hi");
+  const change = (language) =>
+    request(app)
+      .patch("/api/profile/language")
+      .set("Authorization", "Bearer " + signup.body.accessToken)
+      .send({ language });
+  await request(app)
+    .patch("/api/profile/language")
+    .send({ language: "en" })
+    .expect(401);
+  await change("invalid").expect(400);
+  await change("en").expect(200);
+  const login = await request(app)
+    .post("/api/auth/login")
+    .send({ email: data.email, password: data.password })
+    .expect(200);
+  assert.equal(login.body.user.language, "en");
+});
+
+for (const role of ["customer", "shopkeeper", "admin"])
+  test(
+    role + " can change only their own password and revoke prior sessions",
+    async () => {
+      await RateLimitCounter.deleteMany({});
+      const email = role + "-security@example.com";
+      const signup = await request(app)
+        .post("/api/auth/register")
+        .send({ ...customer, email })
+        .expect(201);
+      await User.updateOne({ email }, { role });
+      const change = (currentPassword, newPassword, extra = {}) =>
+        request(app)
+          .patch("/api/auth/password")
+          .set("Authorization", "Bearer " + signup.body.accessToken)
+          .send({ currentPassword, newPassword, ...extra });
+      const next = role === "customer" ? "0418" : "long-test-password";
+      await request(app).patch("/api/auth/password").send({}).expect(401);
+      await change("9999", next).expect(400);
+      await change(customer.password, next, { userId: customerId }).expect(400);
+      await change(customer.password, role === "admin" ? "1234" : "12").expect(
+        400,
+      );
+      await change(customer.password, customer.password).expect(400);
+      const updated = await change(customer.password, next).expect(200);
+      assert.equal(updated.body.user.passwordHash, undefined);
+      await request(app)
+        .get("/api/auth/me")
+        .set("Authorization", "Bearer " + signup.body.accessToken)
+        .expect(401);
+      await request(app)
+        .post("/api/auth/refresh")
+        .set("Cookie", signup.headers["set-cookie"][0].split(";")[0])
+        .expect(401);
+      await request(app)
+        .get("/api/auth/me")
+        .set("Authorization", "Bearer " + updated.body.accessToken)
+        .expect(200);
+      await request(app)
+        .post("/api/auth/login")
+        .send({ email, password: customer.password })
+        .expect(401);
+      await request(app)
+        .post("/api/auth/login")
+        .send({ email, password: next })
+        .expect(200);
+    },
+  );

@@ -12,6 +12,12 @@ dotenv.config({
 const dataDirectory = path.resolve(
   fileURLToPath(new URL("../.local-data/mongo", import.meta.url)),
 );
+// Existing local data directories keep the replica set configured in .env.
+const configuredUri = process.env.MONGODB_URI;
+const replicaSet = configuredUri?.startsWith("mongodb://127.0.0.1:27018/")
+  ? new URL(configuredUri).searchParams.get("replicaSet") ||
+    "thehometownkart-rs"
+  : "thehometownkart-rs";
 const localUri = "mongodb://127.0.0.1:27018/?directConnection=true";
 
 async function localDatabaseIsRunning() {
@@ -21,7 +27,7 @@ async function localDatabaseIsRunning() {
     const admin = probe.db("admin");
     const { parsed } = await admin.command({ getCmdLineOpts: 1 });
     const { setName } = await admin.command({ hello: 1 });
-    if (parsed.storage?.dbPath !== dataDirectory || setName !== "localcart-rs")
+    if (parsed.storage?.dbPath !== dataDirectory || setName !== replicaSet)
       throw new Error(
         "Port 27018 belongs to another process. Refusing to modify it.",
       );
@@ -36,7 +42,7 @@ async function localDatabaseIsRunning() {
 
 if (await localDatabaseIsRunning()) {
   console.log(
-    "LocalCart MongoDB is already running on port 27018. Use the existing instance.",
+    "TheHometownKart MongoDB is already running on port 27018. Use the existing instance.",
   );
 } else {
   await startLocalDatabase();
@@ -54,7 +60,7 @@ async function startLocalDatabase() {
       "--bind_ip",
       "127.0.0.1",
       "--replSet",
-      "localcart-rs",
+      replicaSet,
       "--logpath",
       path.join(dataDirectory, "mongod.log"),
       "--logappend",
@@ -99,14 +105,14 @@ async function startLocalDatabase() {
         "Port 27018 belongs to another process. Refusing to modify it.",
       );
     const hello = await client.db("admin").command({ hello: 1 });
-    if (hello.setName && hello.setName !== "localcart-rs")
+    if (hello.setName && hello.setName !== replicaSet)
       throw new Error(
         "Unexpected replica set on port 27018. Refusing to modify it.",
       );
     if (!hello.setName)
       await client.db("admin").command({
         replSetInitiate: {
-          _id: "localcart-rs",
+          _id: replicaSet,
           members: [{ _id: 0, host: "127.0.0.1:27018" }],
         },
       });

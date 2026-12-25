@@ -138,7 +138,7 @@ export async function createOrder(
           ...values,
           customerId: user.id,
           items,
-          orderNumber: `LC-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(4).toString("hex").toUpperCase()}`,
+          orderNumber: `THK-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(4).toString("hex").toUpperCase()}`,
           subtotal,
           deliveryFee,
           totalAmount: subtotal + deliveryFee,

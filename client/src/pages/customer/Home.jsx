@@ -1,5 +1,6 @@
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowRight, Search } from "lucide-react";
+import { MarketScene } from "../../components/Snowfall";
 import { Shops } from "./Shops";
 import { useData } from "../../components/MarketUI";
 import { useLanguage } from "../../i18n/LanguageContext";
@@ -39,7 +40,7 @@ export function Home() {
             </h1>
             <p>
               {t(
-                "Shop nearby for everyday essentials. Pick up in store or get delivery where available.",
+                "Buy from local shopkeepers you trust. Every order helps a neighborhood shop stay in business.",
               )}
             </p>
             <form
@@ -61,14 +62,7 @@ export function Home() {
               </button>
             </form>
           </div>
-          <img
-            className="market-illustration"
-            src="/neighborhood.webp"
-            width="1152"
-            height="768"
-            alt=""
-            fetchPriority="high"
-          />
+          <MarketScene hero />
         </section>
         <section className="browse-categories">
           <div className="section-title">

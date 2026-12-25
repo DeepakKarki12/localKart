@@ -3,6 +3,7 @@ import { useLanguage } from "../i18n/LanguageContext";
 import { NavLink, Outlet, Link } from "react-router-dom";
 import { useState } from "react";
 import {
+  KeyRound,
   LayoutDashboard,
   Package,
   ListTree,
@@ -110,7 +111,9 @@ export function DashboardLayout({ admin = false }) {
             {t(admin ? "PLATFORM WORKSPACE" : "Shopkeeper")}
           </small>
           <h2>
-            {admin ? "LocalCart Admin" : shop.data?.shop?.name || t("My store")}
+            {admin
+              ? "TheHometownKart Admin"
+              : shop.data?.shop?.name || t("My store")}
           </h2>
           <span>{user.name}</span>
         </div>
@@ -138,6 +141,10 @@ export function DashboardLayout({ admin = false }) {
               )}
             </NavLink>
           ))}
+          <Link to="/account/password">
+            <KeyRound size={18} />
+            <T>{"Change password"}</T>
+          </Link>
           <Link to="/notifications">
             <Bell size={18} />
             <T>{"Notifications"}</T>

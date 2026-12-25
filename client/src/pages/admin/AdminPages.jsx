@@ -52,7 +52,7 @@ export function AdminOverview() {
                 Gross merchandise value is the value of items in completed
                 orders. It belongs to participating shops. Platform revenue
                 shows the platform fee earned on those completed orders; payment
-                collection and settlement are managed outside LocalCart.
+                collection and settlement are managed outside TheHometownKart.
               </p>
               <p className="muted">
                 Completed delivery fees: {money(query.data.deliveryFees)}.
@@ -995,12 +995,23 @@ export function AdminSettings() {
           <div className="panel">
             <Form
               schema={z.object({
-                supportEmail: z.email(),
+                supportEmail: z.email().or(z.literal("")),
                 platformFeeBps: z.number().int().min(0).max(3000),
+                theme: z.enum(["winter", "classic"]),
                 notice: z.string().max(500),
               })}
-              defaults={query.data.settings}
+              defaults={{ theme: "winter", ...query.data.settings }}
               fields={[
+                {
+                  name: "theme",
+                  label: "Site theme",
+                  type: "select",
+                  wide: true,
+                  options: [
+                    { value: "winter", label: "Winter with snowfall" },
+                    { value: "classic", label: "Classic" },
+                  ],
+                },
                 { name: "supportEmail", label: "Support email", type: "email" },
                 {
                   name: "platformFeeBps",

@@ -1,4 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { useAuth } from "../context/AuthContext";
+import { api } from "../services/api";
 import hindi from "./hi";
 
 const LanguageContext = createContext(null);
@@ -44,6 +46,9 @@ export function translate(language, text, values = {}) {
 }
 
 export function LanguageProvider({ children }) {
+  const { user } = useAuth();
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState(false);
   const [language, setLanguage] = useState(() => {
     try {
       return localStorage.getItem(LANGUAGE_KEY) === "hi" ? "hi" : "en";
@@ -51,6 +56,10 @@ export function LanguageProvider({ children }) {
       return "en";
     }
   });
+  useEffect(() => {
+    if (user?.language) setLanguage(user.language);
+    setSaveError(false);
+  }, [user?.id, user?.language]);
   useEffect(() => {
     document.documentElement.lang = language;
     try {
@@ -62,12 +71,25 @@ export function LanguageProvider({ children }) {
   const value = useMemo(
     () => ({
       language,
-      setLanguage: (next) => {
-        if (next === "en" || next === "hi") setLanguage(next);
+      saving,
+      saveError,
+      setLanguage: async (next) => {
+        if (saving || !["en", "hi"].includes(next)) return;
+        setLanguage(next);
+        setSaveError(false);
+        if (!user) return;
+        setSaving(true);
+        try {
+          await api.patch("/profile/language", { language: next });
+        } catch {
+          setSaveError(true);
+        } finally {
+          setSaving(false);
+        }
       },
       t: (text, values) => translate(language, text, values),
     }),
-    [language],
+    [language, user, saving, saveError],
   );
   return (
     <LanguageContext.Provider value={value}>

@@ -11,6 +11,8 @@ const schema = new mongoose.Schema(
       unique: true,
     },
     phone: { type: String, required: true },
+    language: { type: String, enum: ["en", "hi"] },
+    passwordVersion: { type: Number, default: 0 },
     passwordHash: { type: String, required: true, select: false },
     role: {
       type: String,
@@ -33,6 +35,7 @@ export function publicUser(user) {
     name: user.name,
     email: user.email,
     phone: user.phone,
+    language: user.language,
     role: user.role,
     accountStatus: user.accountStatus,
     addresses: user.addresses,

@@ -27,7 +27,7 @@ test("delivery, catalog setup, support settings and mobile dashboards use the re
   const errors = [];
   for (const p of [admin, buyer, owner])
     p.on("pageerror", (error) => errors.push(error.message));
-  await login(admin, "admin@localcart.test", "test-admin-password-123");
+  await login(admin, "admin@thehometownkart.test", "test-admin-password-123");
   await admin.goto("/admin/shops");
   await admin
     .getByRole("row")
@@ -91,7 +91,7 @@ test("delivery, catalog setup, support settings and mobile dashboards use the re
     .setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: png });
   await expect(admin.getByRole("alert")).toContainText("Cloudinary");
   await admin.goto("/admin/settings");
-  await admin.getByLabel("Support email").fill("support@localcart.test");
+  await admin.getByLabel("Support email").fill("support@thehometownkart.test");
   await admin.getByLabel("Platform fee in basis points").fill("100");
   await admin
     .getByLabel("Public platform notice")
@@ -100,7 +100,7 @@ test("delivery, catalog setup, support settings and mobile dashboards use the re
     .getByRole("button", { name: "Save changes", exact: true })
     .click();
   await expect(admin.getByRole("status")).toContainText("Saved successfully");
-  await login(buyer, "buyer@localcart.test", "0317");
+  await login(buyer, "buyer@thehometownkart.test", "0317");
   await buyer.goto("/shops");
   await buyer
     .getByRole("link", { name: /Meera Neighborhood Groceries/ })
@@ -128,7 +128,7 @@ test("delivery, catalog setup, support settings and mobile dashboards use the re
   await buyer.getByRole("button", { name: "Submit order · ₹85.00" }).click();
   await expect(buyer).toHaveURL(/\/orders\//);
   await expect(buyer.locator(".pickup-code")).toHaveCount(0);
-  await login(owner, "owner@localcart.test", "0317", "/shopkeeper");
+  await login(owner, "owner@thehometownkart.test", "0317", "/shopkeeper");
   await owner.goto("/shopkeeper/orders");
   await owner
     .getByRole("button", { name: "Mark accepted", exact: true })

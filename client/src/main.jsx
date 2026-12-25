@@ -6,6 +6,7 @@ import App from "./App";
 import "./styles.css";
 import "./market.css";
 import "./home.css";
+import "./winter.css";
 import { CommerceProvider } from "./context/CommerceContext";
 import { LanguageProvider } from "./i18n/LanguageContext";
 const queryClient = new QueryClient({
@@ -16,13 +17,13 @@ const queryClient = new QueryClient({
 createRoot(document.getElementById("root")).render(
   <React.StrictMode>
     <QueryClientProvider client={queryClient}>
-      <LanguageProvider>
-        <AuthProvider>
+      <AuthProvider>
+        <LanguageProvider>
           <CommerceProvider>
             <App />
           </CommerceProvider>
-        </AuthProvider>
-      </LanguageProvider>
+        </LanguageProvider>
+      </AuthProvider>
     </QueryClientProvider>
   </React.StrictMode>,
 );

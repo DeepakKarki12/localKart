@@ -16,7 +16,7 @@ try {
   const server = createServer(app);
   const io = attachSockets(server, app, env);
   server.listen(env.PORT, () =>
-    console.log(`LocalCart API listening on http://localhost:${env.PORT}`),
+    console.log(`TheHometownKart API listening on http://localhost:${env.PORT}`),
   );
   let cleaning = false;
   const cleanupTimer = setInterval(async () => {

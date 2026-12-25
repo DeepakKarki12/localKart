@@ -46,7 +46,9 @@ api.interceptors.response.use(
       error.response?.status === 401 &&
       config &&
       !config.retried &&
-      (!config.url.startsWith("/auth/") || config.url === "/auth/me")
+      (!config.url.startsWith("/auth/") ||
+        config.url === "/auth/me" ||
+        config.url === "/auth/password")
     ) {
       config.retried = true;
       const previousUser = sessionUser;

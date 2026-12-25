@@ -7,6 +7,7 @@ const schema = new mongoose.Schema(
       required: true,
       index: true,
     },
+    passwordVersion: { type: Number, default: 0 },
     tokenHash: { type: String, required: true, unique: true },
     expiresAt: { type: Date, required: true, index: { expires: 0 } },
   },

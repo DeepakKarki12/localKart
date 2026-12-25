@@ -9,6 +9,7 @@ export class MongoRateLimitStore {
 
   constructor(namespace, secret) {
     this.namespace = namespace;
+    this.prefix = namespace + ':'; // Distinguish independent limits in express-rate-limit diagnostics.
     this.secret = secret;
   }
 

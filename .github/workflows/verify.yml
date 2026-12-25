@@ -1,4 +1,4 @@
-name: Verify LocalCart
+name: Verify TheHometownKart
 on:
   push:
   pull_request:

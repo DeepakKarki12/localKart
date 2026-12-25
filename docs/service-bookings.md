@@ -8,7 +8,7 @@ Select a business type when applying, or in **Store settings → Business type**
 - Providers use **Manage classes** to publish individual dated sessions with a capacity and an HTTPS meeting link, view participants or cancel a session.
 - One confirmed seat per customer per session. Reservations and cancellations run in MongoDB transactions, preventing overselling and restoring seats on cancellation.
 - Meeting links are hidden from public listings. Only the provider and confirmed participants can retrieve them. Cancelled bookings, cancelled/ended sessions and suspended businesses do not expose customer joining links.
-- A session uses the provider's existing meeting service; video conferencing and payments are not embedded in LocalCart.
+- A session uses the provider's existing meeting service; video conferencing and payments are not embedded in TheHometownKart.
 
 ## Barber appointments
 

@@ -62,6 +62,14 @@ export function AuthProvider({ children }) {
     applyUser(data.user);
     return data.user;
   }
+  const [passwordChanges, setPasswordChanges] = useState(0);
+  async function changePassword(values) {
+    const { data } = await api.patch("/auth/password", values);
+    if (currentUser.current?.id !== data.user.id) return;
+    setAccessToken(data.accessToken, data.user);
+    applyUser(data.user);
+    setPasswordChanges((count) => count + 1);
+  }
   async function logout() {
     await api.post("/auth/logout");
     setAccessToken(undefined);
@@ -76,7 +84,15 @@ export function AuthProvider({ children }) {
   }
   return (
     <AuthContext.Provider
-      value={{ user, loading, authenticate, logout, reloadUser }}
+      value={{
+        user,
+        loading,
+        authenticate,
+        logout,
+        reloadUser,
+        changePassword,
+        passwordChanges,
+      }}
     >
       {children}
     </AuthContext.Provider>

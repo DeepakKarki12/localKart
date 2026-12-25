@@ -283,6 +283,7 @@ export const PlatformSettings = mongoose.model(
     key: { type: String, unique: true, default: "platform" },
     supportEmail: { type: String, default: "support@example.com" },
     platformFeeBps: { type: Number, default: 0 },
+    theme: { type: String, enum: ["winter", "classic"], default: "winter" },
     notice: String,
   }),
 );

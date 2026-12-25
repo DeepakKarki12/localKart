@@ -9,11 +9,15 @@ export function attachSockets(server, app, env) {
     try {
       const claims = jwt.verify(socket.handshake.auth.token, env.JWT_SECRET, {
         algorithms: ["HS256"],
-        issuer: "localcart",
-        audience: "localcart-client",
+        issuer: "thehometownkart",
+        audience: "thehometownkart-client",
       });
       const user = await User.findById(claims.sub);
-      if (!user || user.accountStatus !== "active")
+      if (
+        !user ||
+        user.accountStatus !== "active" ||
+        (claims.pv ?? 0) !== user.passwordVersion
+      )
         throw new Error("Unauthorized");
       socket.data.userId = user.id;
       socket.data.exp = claims.exp;

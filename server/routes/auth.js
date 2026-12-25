@@ -61,8 +61,31 @@ export function authRoutes(env) {
       message: "Too many sign-in attempts. Please try again in 15 minutes.",
     },
   });
+  const passwordLimit = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 5,
+    store: new MongoRateLimitStore("change-password", env.JWT_SECRET),
+    keyGenerator: (req) => req.user.id,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    message: {
+      message: "Too many password attempts. Try again in 15 minutes.",
+    },
+  });
+  router.patch(
+    "/password",
+    authenticate(env.JWT_SECRET),
+    passwordLimit,
+    controller.changePassword,
+  );
   router.post("/register", credentialsLimit, controller.register);
-  router.post("/login", credentialsLimit, accountLimit, pinLimit, controller.login);
+  router.post(
+    "/login",
+    credentialsLimit,
+    accountLimit,
+    pinLimit,
+    controller.login,
+  );
   router.post("/refresh", refreshLimit, controller.refresh);
   router.post("/logout", controller.logout);
   router.get("/me", authenticate(env.JWT_SECRET), controller.me);

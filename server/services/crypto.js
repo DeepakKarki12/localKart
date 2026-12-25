@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+// Keep these domain separators stable so pending pickup codes survive rebranding.
 export const hashCode = (code, secret) =>
   crypto
     .createHmac("sha256", secret)

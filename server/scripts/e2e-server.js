@@ -21,7 +21,7 @@ await connectDatabase(mongo.getUri());
 for (const model of Object.values(mongoose.models)) await model.init();
 await User.create({
   name: "Test Administrator",
-  email: "admin@localcart.test",
+  email: "admin@thehometownkart.test",
   phone: "9876543210",
   passwordHash: await bcrypt.hash("test-admin-password-123", 12),
   role: "admin",
