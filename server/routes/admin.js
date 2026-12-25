@@ -289,6 +289,7 @@ export function adminRoutes(env) {
       settings: (await PlatformSettings.findOne({ key: "platform" })) || {
         platformFeeBps: 0,
         supportEmail: "",
+        theme: "winter",
         notice: "",
       },
     }),
@@ -296,8 +297,9 @@ export function adminRoutes(env) {
   router.patch("/settings", async (req, res) => {
     const values = z
       .object({
-        supportEmail: z.email(),
+        supportEmail: z.email().or(z.literal("")),
         platformFeeBps: z.number().int().min(0).max(3000),
+        theme: z.enum(["winter", "classic"]).optional(),
         notice: z.string().max(500),
       })
       .strict()

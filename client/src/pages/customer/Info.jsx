@@ -9,16 +9,22 @@ export function Info({ page }) {
       eyebrow: "Your Neighborhood. Your Stores. Online.",
       body: (
         <>
-          <h2>Local shops, a simpler way to shop.</h2>
+          <h2>
+            <T>{"Local shops, a simpler way to shop."}</T>
+          </h2>
           <p>
-            LocalCart connects you with approved independent shops nearby.
-            Browse products, order ahead for pickup, or choose home delivery
-            where the shop has delivery enabled.
+            <T>
+              {
+                "As more shopping moves online, small shops can lose regular customers. TheHometownKart lets you order from the same people you know and trust."
+              }
+            </T>
           </p>
           <p>
-            Shopkeepers confirm availability before preparing orders. Product
-            listings and preparation estimates are managed by the store. We
-            partner with existing shops and do not own inventory or warehouses.
+            <T>
+              {
+                "Your shopkeeper confirms what's in stock. Pick up your order or choose home delivery where available."
+              }
+            </T>
           </p>
           <Link className="button" to="/shops">
             <T>{"Explore nearby stores"}</T>
@@ -28,7 +34,7 @@ export function Info({ page }) {
     },
     support: {
       title: "A helping hand, nearby.",
-      eyebrow: "LocalCart support",
+      eyebrow: "TheHometownKart support",
       body: (
         <>
           <h2>Need help with an order?</h2>
@@ -60,18 +66,18 @@ export function Info({ page }) {
       ),
     },
     privacy: {
-      title: "Your information at LocalCart.",
+      title: "Your information at TheHometownKart.",
       eyebrow: "Privacy information",
       body: (
         <>
           <h2>What this application stores</h2>
           <p>
-            Your account includes your name, email, mobile number and any
-            addresses you save. Orders store item and price snapshots, contact
-            details, fulfillment information and status history. Shopkeepers
-            receive details needed to fulfill orders for their own shops.
-            Platform administrators can review records to manage the
-            marketplace.
+            Your account includes your name, email, mobile number, language
+            preference, and any addresses you save. Orders store item and price
+            snapshots, contact details, fulfillment information and status
+            history. Shopkeepers receive details needed to fulfill orders for
+            their own shops. Platform administrators can review records to
+            manage the marketplace.
           </p>
           <p>
             Passwords are hashed. Session tokens use HTTP-only cookies. Optional

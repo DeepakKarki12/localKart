@@ -73,7 +73,7 @@ export async function replaceImage(user, type, id, buffer, storage) {
       "Image storage is not configured. Set the Cloudinary environment variables.",
     );
   const optimized = await optimizeImage(buffer);
-  const publicId = `localcart/${type}/${id}/${crypto.randomUUID()}`;
+  const publicId = `thehometownkart/${type}/${id}/${crypto.randomUUID()}`;
   const asset = await MediaAsset.create({
     ownerId: user.id,
     targetType: type,

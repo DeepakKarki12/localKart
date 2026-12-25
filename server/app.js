@@ -79,6 +79,7 @@ export function createApp(env, { storage = createStorage(env) } = {}) {
     const settings = await PlatformSettings.findOne({ key: "platform" });
     res.json({
       supportEmail: settings?.supportEmail || "",
+      theme: settings?.theme || "winter",
       notice: settings?.notice || "",
     });
   });

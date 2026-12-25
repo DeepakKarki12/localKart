@@ -430,7 +430,7 @@ export function Notifications() {
         Notification.permission === "granted"
       ) {
         try {
-          new Notification("LocalCart", {
+          new Notification("TheHometownKart", {
             body: notificationText(item, t),
             tag: item._id,
           });

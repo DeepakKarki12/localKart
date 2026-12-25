@@ -9,11 +9,15 @@ export function authenticate(secret) {
         return res.status(401).json({ message: "Please sign in." });
       const claims = jwt.verify(header.slice(7), secret, {
         algorithms: ["HS256"],
-        issuer: "localcart",
-        audience: "localcart-client",
+        issuer: "thehometownkart",
+        audience: "thehometownkart-client",
       });
       const user = await User.findById(claims.sub);
-      if (!user || user.accountStatus !== "active")
+      if (
+        !user ||
+        user.accountStatus !== "active" ||
+        (claims.pv ?? 0) !== user.passwordVersion
+      )
         return res
           .status(401)
           .json({ message: "Session unavailable. Please sign in." });

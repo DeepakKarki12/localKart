@@ -1,4 +1,10 @@
-# LocalCart
+# TheHometownKart
+
+[www.thehometownkart.in](https://www.thehometownkart.in) connects customers with trusted neighborhood shops. Set production `CLIENT_URL=https://www.thehometownkart.in` and redirect the bare domain to www. Keep the existing database URI and pickup encryption secrets when upgrading.
+
+Winter is the default theme. Administrators can switch to Classic under **Platform settings → Site theme**. The snowflake control pauses or resumes snowfall for that browser. Guests keep their language on the device, and signed-in users can save English or Hindi to their account.
+
+**My account → Change password** verifies the current password and signs out other devices. Customers and shopkeepers can use a four-digit PIN or a password with at least 12 characters. Administrators must choose at least 12 characters when changing their password. Email OTP is not configured.
 
 **Your Neighborhood. Your Stores. Online.**
 
@@ -29,7 +35,7 @@ npm run dev
 
 Visit **http://localhost:5173**. API health: http://localhost:5000/api/health. Keep using `localhost` consistently: CLIENT_URL must match the browser origin. The database helper uses its own port, data directory and replica-set name, and refuses to initialize another process's database. Stop it with Ctrl+C after stopping the app. MongoDB data persists across restarts.
 
-**Using Atlas instead:** edit `.env` and set `MONGODB_URI` to your Atlas database URI, then run `npm run dev` without the local database helper. Create a database-scoped read/write user in Atlas, allow your development IP in Network Access, and copy the Drivers URI with `/localcart` before its query string. URL-encode special characters in database passwords. The application requires transactions and will reject standalone MongoDB at startup. No database credentials enter the frontend.
+**Using Atlas instead:** edit `.env` and set `MONGODB_URI` to your Atlas database URI, then run `npm run dev` without the local database helper. Create a database-scoped read/write user in Atlas, allow your development IP in Network Access, and copy the Drivers URI with `/thehometownkart` before its query string. URL-encode special characters in database passwords. The application requires transactions and will reject standalone MongoDB at startup. No database credentials enter the frontend.
 
 ## First administrator
 

@@ -5,7 +5,7 @@ import { getAccessToken, api } from "../services/api";
 import { useAuth } from "../context/AuthContext";
 import { useCommerce } from "../context/CommerceContext";
 export function useLiveOrders() {
-  const { user } = useAuth();
+  const { user, passwordChanges } = useAuth();
   const cache = useQueryClient();
   const { notify } = useCommerce();
   useEffect(() => {
@@ -22,5 +22,5 @@ export function useLiveOrders() {
     });
     socket.on("bookings:changed", () => cache.invalidateQueries());
     return () => socket.disconnect();
-  }, [user?.id, cache, notify]);
+  }, [user?.id, passwordChanges, cache, notify]);
 }

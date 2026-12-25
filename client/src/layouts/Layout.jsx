@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import {
   ShoppingBasket,
@@ -21,6 +21,7 @@ import { LocationPicker } from "../components/LocationPicker";
 import { useLiveOrders } from "../hooks/useLiveOrders";
 import { SignInPrompt } from "../components/SignInPrompt";
 import { useData } from "../components/MarketUI";
+import { SnowControl, WinterTheme } from "../components/Snowfall";
 import { LanguageSelector } from "../components/LanguageSelector";
 
 const services = [
@@ -49,7 +50,7 @@ function CustomerNavigation({ signedIn }) {
   const browsing =
     pathname === "/" || pathname.startsWith("/shop/") || pathname === "/search";
   return (
-    <nav className="service-nav" aria-label={t("Explore LocalCart")}>
+    <nav className="service-nav" aria-label={t("Explore TheHometownKart")}>
       <div className="container service-links">
         {services.map(([to, label, Icon]) => (
           <NavLink
@@ -82,12 +83,16 @@ function CustomerNavigation({ signedIn }) {
 
 function Brand() {
   return (
-    <Link className="brand" to="/" aria-label="LocalCart">
-      <span className="brand-icon">
-        <ShoppingBasket size={25} strokeWidth={2.2} />
-      </span>
+    <Link className="brand" to="/" aria-label="TheHometownKart">
+      <img
+        className="brand-icon"
+        src="/icon.svg"
+        alt=""
+        width="44"
+        height="44"
+      />
       <span>
-        Local<strong>Cart</strong>
+        TheHometown<strong>Kart</strong>
       </span>
     </Link>
   );
@@ -97,6 +102,13 @@ export function Layout() {
   const { t } = useLanguage();
   const { user, loading } = useAuth();
   const { cart } = useCommerce();
+  const settings = useData("public-settings", "/settings");
+  const theme = settings.data?.theme ?? "winter";
+  useLayoutEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    document.querySelector('meta[name="theme-color"]').content =
+      theme === "winter" ? "#0b2444" : "#16734b";
+  }, [theme]);
   const { pathname } = useLocation();
   const dashboard =
     user?.role === "admin"
@@ -120,7 +132,7 @@ export function Layout() {
   const unreadCount = unread.data?.total || 0;
   useLiveOrders();
   return (
-    <>
+    <WinterTheme active={theme === "winter"}>
       <header className="site-header">
         <div className="container nav">
           <Brand />
@@ -146,6 +158,7 @@ export function Layout() {
                 <span>{t("Dashboard")}</span>
               </Link>
             )}
+            {theme === "winter" && <SnowControl />}
             <LanguageSelector />
             {user && (
               <Link
@@ -241,6 +254,6 @@ export function Layout() {
           )}
         </nav>
       )}
-    </>
+    </WinterTheme>
   );
 }

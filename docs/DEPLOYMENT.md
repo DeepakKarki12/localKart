@@ -25,8 +25,8 @@ The same source supports a separately hosted frontend:
 | ------------ | ------------------------------------------------------------- | --------------------------------------------------------------------- |
 | Build        | `npm ci --include=dev && npm run build`                       | `npm ci --omit=dev --workspace server --include-workspace-root=false` |
 | Output/start | Publish `client/dist`                                         | `npm start -w server`                                                 |
-| API URL      | Build with `VITE_API_URL=https://api.your-domain.example/api` | N/A                                                                   |
-| Origin       | `https://shop.your-domain.example`                            | Set CLIENT_URL to that exact origin                                   |
+| API URL      | Build with `VITE_API_URL=https://api.thehometownkart.in/api` | N/A                                                                   |
+| Origin       | `https://www.thehometownkart.in`                            | Set CLIENT_URL to that exact origin                                   |
 | Server mode  | N/A                                                           | `NODE_ENV=production`, `SERVE_CLIENT=false`                           |
 
 Use HTTPS subdomains of the same registrable domain, or reverse-proxy `/api` and `/socket.io` through the frontend origin. This app deliberately uses SameSite=Lax refresh cookies and rejects cross-site mutations. Unrelated default hosting domains will not provide reliable refresh sessions. Do not solve this by exposing refresh tokens in localStorage.

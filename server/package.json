@@ -1,5 +1,5 @@
 {
-  "name": "@localcart/server",
+  "name": "@thehometownkart/server",
   "private": true,
   "type": "module",
   "scripts": {

@@ -43,7 +43,7 @@ async function createBusiness(browser, type, name, suffix) {
   try {
     const login = await admin.request.post("/api/auth/login", {
       data: {
-        email: "admin@localcart.test",
+        email: "admin@thehometownkart.test",
         password: "test-admin-password-123",
       },
     });

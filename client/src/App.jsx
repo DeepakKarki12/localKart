@@ -9,6 +9,10 @@ import { Loading } from "./components/UI";
 const load = (file, name) =>
   lazy(() => file().then((module) => ({ default: module[name] })));
 const Account = load(() => import("./pages/customer/Account"), "Account");
+const ChangePassword = load(
+  () => import("./pages/customer/Account"),
+  "ChangePassword",
+);
 const Storefront = load(
   () => import("./pages/customer/Storefront"),
   "Storefront",
@@ -104,6 +108,7 @@ export default function App() {
             ))}
             <Route element={<ProtectedRoute />}>
               <Route path="account" element={<Account />} />
+              <Route path="account/password" element={<ChangePassword />} />
               <Route path="orders/:id" element={<OrderDetail />} />
               <Route path="notifications" element={<Notifications />} />
             </Route>
@@ -153,7 +158,7 @@ export default function App() {
                 <section className="container account">
                   <h1>Page not found</h1>
                   <Link className="button" to="/">
-                    Back to LocalCart
+                    Back to TheHometownKart
                   </Link>
                 </section>
               }

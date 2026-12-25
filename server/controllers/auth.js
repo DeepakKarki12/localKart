@@ -4,7 +4,11 @@ import jwt from "jsonwebtoken";
 import mongoose from "mongoose";
 import { User, publicUser } from "../models/User.js";
 import { Session } from "../models/Session.js";
-import { registerSchema, loginSchema } from "../validators/auth.js";
+import {
+  registerSchema,
+  loginSchema,
+  changePasswordSchema,
+} from "../validators/auth.js";
 import { recordLoginFailure } from "../services/security-events.js";
 const hash = (value) => crypto.createHash("sha256").update(value).digest("hex");
 const lifetime = 7 * 24 * 60 * 60 * 1000;
@@ -16,17 +20,18 @@ export function authController(env) {
     path: "/api/auth",
   };
   const accessToken = (user) =>
-    jwt.sign({}, env.JWT_SECRET, {
+    jwt.sign({ pv: user.passwordVersion }, env.JWT_SECRET, {
       subject: user.id,
       expiresIn: "15m",
       algorithm: "HS256",
-      issuer: "localcart",
-      audience: "localcart-client",
+      issuer: "thehometownkart",
+      audience: "thehometownkart-client",
     });
   async function issue(user, res) {
     const token = crypto.randomBytes(48).toString("hex");
     await Session.create({
       userId: user.id,
+      passwordVersion: user.passwordVersion,
       tokenHash: hash(token),
       expiresAt: new Date(Date.now() + lifetime),
     });
@@ -39,6 +44,7 @@ export function authController(env) {
       const passwordHash = await bcrypt.hash(data.password, 12);
       const user = await User.create({
         name: data.name,
+        language: data.language,
         email: data.email,
         phone: data.phone,
         passwordHash,
@@ -64,6 +70,59 @@ export function authController(env) {
       }
       res.json(await issue(user, res));
     },
+    changePassword: async (req, res) => {
+      const { currentPassword, newPassword } = changePasswordSchema.parse(
+        req.body,
+      );
+      const user = await User.findById(req.user.id).select("+passwordHash");
+      if (
+        !user ||
+        user.accountStatus !== "active" ||
+        user.passwordVersion !== req.user.passwordVersion ||
+        !(await bcrypt.compare(currentPassword, user.passwordHash))
+      )
+        return res
+          .status(400)
+          .json({ message: "Current password is incorrect." });
+      const pin = /^\d{4}$/.test(newPassword);
+      if (newPassword.trim().length < 12 && (user.role === "admin" || !pin))
+        return res
+          .status(400)
+          .json({
+            message:
+              user.role === "admin"
+                ? "Use at least 12 characters."
+                : "Use 4 digits or at least 12 characters.",
+          });
+      if (await bcrypt.compare(newPassword, user.passwordHash))
+        return res
+          .status(400)
+          .json({ message: "Choose a different password." });
+
+      // Compare the previous hash so two concurrent changes cannot both succeed.
+      const updated = await User.findOneAndUpdate(
+        {
+          _id: user.id,
+          accountStatus: "active",
+          passwordHash: user.passwordHash,
+          role: user.role,
+        },
+        {
+          $set: { passwordHash: await bcrypt.hash(newPassword, 12) },
+          $inc: { passwordVersion: 1 },
+        },
+        { returnDocument: "after" },
+      );
+      if (!updated)
+        return res.status(409).json({ message: "Please sign in again." });
+      req.app.get("io")?.in(user.id).disconnectSockets(true);
+      // The version check also rejects old sessions racing the cleanup.
+      await Session.deleteMany({
+        userId: user.id,
+        passwordVersion: mongoose.trusted({ $ne: updated.passwordVersion }),
+      });
+      res.json(await issue(updated, res));
+    },
     refresh: async (req, res) => {
       const token = req.cookies.lc_refresh;
       if (typeof token !== "string" || token.length !== 96)
@@ -76,7 +135,11 @@ export function authController(env) {
       if (!session)
         return res.status(401).json({ message: "Please sign in again." });
       const user = await User.findById(session.userId);
-      if (!user || user.accountStatus !== "active")
+      if (
+        !user ||
+        user.accountStatus !== "active" ||
+        user.passwordVersion !== session.passwordVersion
+      )
         return res.status(401).json({ message: "Account unavailable." });
       res.json(await issue(user, res));
     },

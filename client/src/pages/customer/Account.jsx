@@ -1,7 +1,7 @@
 import { T } from "../../i18n/LanguageContext";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -9,7 +9,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../../context/AuthContext";
 import { useCommerce } from "../../context/CommerceContext";
 import { api, errorMessage } from "../../services/api";
-import { Button, Notice } from "../../components/UI";
+import { Button, Field, Notice } from "../../components/UI";
 import { PageHeading } from "../../components/MarketUI";
 const schema = z.object({
   name: z.string().trim().min(2).max(100),
@@ -56,7 +56,7 @@ export function Account() {
   return (
     <section className="container market-page">
       <PageHeading
-        eyebrow="Your LocalCart account"
+        eyebrow="Your TheHometownKart account"
         title={t("Hello, {name}.", { name: user.name.split(" ")[0] })}
       />
       <div className="cart-layout">
@@ -157,8 +157,9 @@ export function Account() {
             <T>{"Your neighborhood shortcuts"}</T>
           </h2>
           <div className="account-links">
+            <Link to="/account/password">{t("Change password")} →</Link>
             {user.role === "admin" ? (
-              <Link to="/admin">Open admin dashboard →</Link>
+              <Link to="/admin">{t("Open admin dashboard →")}</Link>
             ) : user.role === "shopkeeper" ? (
               <Link to="/shopkeeper">
                 <T>{"Open shopkeeper dashboard →"}</T>
@@ -200,6 +201,104 @@ export function Account() {
             <T>{"Sign out"}</T>
           </Button>
         </aside>
+      </div>
+    </section>
+  );
+}
+
+export function ChangePassword() {
+  const { t } = useLanguage();
+  const { user, changePassword } = useAuth();
+  const { notify } = useCommerce();
+  const navigate = useNavigate();
+  const [error, setError] = useState("");
+  const {
+    register,
+    handleSubmit,
+    getValues,
+    formState: { errors, isSubmitting },
+  } = useForm();
+  const rule =
+    user.role === "admin"
+      ? "Use at least 12 characters."
+      : "Use 4 digits or at least 12 characters.";
+  return (
+    <section className="container market-page password-page">
+      <Link className="text-link" to="/account">
+        ← {t("My account")}
+      </Link>
+      <div className="panel">
+        <h1>{t("Change password")}</h1>
+        <p className="muted">{user.email}</p>
+        <form
+          className="market-form"
+          noValidate
+          onSubmit={handleSubmit(async ({ currentPassword, newPassword }) => {
+            setError("");
+            try {
+              await changePassword({ currentPassword, newPassword });
+              notify("Password changed. Other sessions have been signed out.");
+              navigate("/account", { replace: true });
+            } catch (err) {
+              setError(errorMessage(err));
+            }
+          })}
+        >
+          <Notice>{error}</Notice>
+          <input hidden autoComplete="username" readOnly value={user.email} />
+          <Field
+            label="Current password"
+            id="currentPassword"
+            type="password"
+            autoComplete="current-password"
+            error={errors.currentPassword?.message}
+            {...register("currentPassword", {
+              required: "Enter your password.",
+            })}
+          />
+          <div>
+            <Field
+              label="New password"
+              id="newPassword"
+              type="password"
+              autoComplete="new-password"
+              error={errors.newPassword?.message}
+              {...register("newPassword", {
+                validate: (value) => {
+                  if (
+                    value.trim().length < 12 &&
+                    !(user.role !== "admin" && /^\d{4}$/.test(value))
+                  )
+                    return rule;
+                  if (new TextEncoder().encode(value).length > 72)
+                    return "Password must fit within 72 bytes.";
+                  return (
+                    value !== getValues("currentPassword") ||
+                    "Choose a different password."
+                  );
+                },
+              })}
+            />
+            <small className="form-hint">{t(rule)}</small>
+          </div>
+          <Field
+            label="Confirm new password"
+            id="confirmPassword"
+            type="password"
+            autoComplete="new-password"
+            error={errors.confirmPassword?.message}
+            {...register("confirmPassword", {
+              validate: (value) =>
+                value === getValues("newPassword") || "Passwords do not match.",
+            })}
+          />
+          <p className="muted">
+            {t("Changing your password signs you out on other devices.")}
+          </p>
+          <Button type="submit" busy={isSubmitting}>
+            Update password
+          </Button>
+        </form>
       </div>
     </section>
   );

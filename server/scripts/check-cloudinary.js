@@ -4,7 +4,7 @@ import { readEnv } from "../config/env.js";
 import { createStorage } from "../services/storage/index.js";
 import { optimizeImage } from "../services/images.js";
 const storage = createStorage(readEnv());
-const key = `localcart/verification/${crypto.randomUUID()}`;
+const key = `thehometownkart/verification/${crypto.randomUUID()}`;
 try {
   const input = await sharp({
     create: { width: 80, height: 80, channels: 3, background: "#16734b" },
@@ -31,7 +31,7 @@ try {
       console.log("Verification image removed.");
     } catch {
       console.error(
-        "Verification asset could not be removed; check the localcart/verification folder in Cloudinary.",
+        "Verification asset could not be removed; check the thehometownkart/verification folder in Cloudinary.",
       );
       process.exitCode = 1;
     }

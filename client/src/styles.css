@@ -279,33 +279,26 @@ h1 {
   font-weight: 650;
 }
 .brand {
-  gap: 10px;
-  font-size: 27px;
-  letter-spacing: -1.5px;
+  gap: 9px;
+  font-size: 24px;
+  letter-spacing: -1.2px;
   font-weight: 850;
   line-height: 1;
-  color: var(--ink);
+  color: #103054;
   flex: none;
 }
 .brand strong {
-  color: var(--green);
+  color: #cf4329;
   font-weight: inherit;
 }
 .brand-icon {
-  display: grid;
-  place-items: center;
-  width: 41px;
-  height: 40px;
-  border-radius: 13px;
-  background: linear-gradient(145deg, #00986e, #006149);
-  color: white;
-  box-shadow:
-    0 3px 0 #004431,
-    inset 0 1px 2px #ffffff70;
+  width: 44px;
+  height: 44px;
+  filter: drop-shadow(0 3px 3px #15344e22);
 }
 .nav nav {
   margin-left: auto;
-  gap: 23px;
+  gap: 17px;
 }
 .nav .owner-link {
   margin-left: auto;
@@ -421,11 +414,7 @@ h1 {
 }
 .footer .brand-icon {
   width: 30px;
-  height: 29px;
-  border-radius: 10px;
-}
-.footer .brand-icon svg {
-  width: 19px;
+  height: 30px;
 }
 .footer-links {
   gap: 22px;
@@ -529,7 +518,7 @@ h1 {
   font-weight: 700;
 }
 
-@media (max-width: 1060px) {
+@media (max-width: 1200px) {
   .nav {
     gap: 16px;
     font-size: 13px;
@@ -547,7 +536,18 @@ h1 {
     padding-left: 14px;
   }
 }
-@media (max-width: 930px) {
+@media (min-width: 701px) and (max-width: 1060px) {
+  .nav:has(.owner-link) .header-location {
+    width: calc(100% - 188px);
+  }
+  .nav .owner-link {
+    order: 4;
+  }
+  .nav .owner-link + nav {
+    margin-left: auto;
+  }
+}
+@media (max-width: 1060px) {
   .nav {
     min-height: 70px;
     flex-wrap: wrap;
@@ -599,17 +599,13 @@ h1 {
     gap: 14px;
   }
   .brand {
-    font-size: 23px;
-    gap: 7px;
-    letter-spacing: -1.2px;
+    font-size: clamp(14px, 4.4vw, 21px);
+    gap: 5px;
+    letter-spacing: -0.055em;
   }
   .brand-icon {
-    width: 34px;
-    height: 33px;
-    border-radius: 11px;
-  }
-  .brand-icon svg {
-    width: 21px;
+    width: 32px;
+    height: 32px;
   }
   .nav .basket-link,
   .workspace-link span,
@@ -776,8 +772,9 @@ h1 {
   }
 }
 @media (max-width: 355px) {
-  .nav .brand {
-    font-size: 20px;
+  .nav .brand-icon {
+    width: 27px;
+    height: 27px;
   }
   .service-links svg,
   .nav:has(.owner-link) .nav-account svg {

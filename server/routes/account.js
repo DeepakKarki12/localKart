@@ -8,6 +8,7 @@ import {
   ProductRequest,
   Product,
 } from "../models/marketplace.js";
+import { languageSchema } from "../validators/auth.js";
 import { profileSchema, id } from "../validators/marketplace.js";
 import { fail, paged, objectId } from "../utils/http.js";
 import { ownShop, publicShop } from "../middleware/ownership.js";
@@ -17,6 +18,14 @@ export function accountRoutes(env) {
     ["/profile", "/notifications", "/requests", "/shops/:shopId/requests"],
     authenticate(env.JWT_SECRET),
   );
+  router.patch("/profile/language", async (req, res) => {
+    const { language } = z
+      .object({ language: languageSchema })
+      .strict()
+      .parse(req.body);
+    await User.updateOne({ _id: req.user.id }, { $set: { language } });
+    res.json({ language });
+  });
   router.patch("/profile", async (req, res) => {
     const values = profileSchema.parse(req.body);
     const user = await User.findByIdAndUpdate(

@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import sharp from "sharp";
 
 test("mobile shopkeeper access and four-digit registration", async ({
   page,
@@ -12,7 +13,7 @@ test("mobile shopkeeper access and four-digit registration", async ({
   await expect(page.locator(".service-nav")).toHaveCount(0);
   await page.getByRole("link", { name: "Create owner account" }).click();
   await page.getByLabel("Full name").fill("Store Owner");
-  await page.getByLabel("Email address").fill("new-owner@localcart.test");
+  await page.getByLabel("Email address").fill("new-owner@thehometownkart.test");
   await page.getByLabel("Mobile number").fill("9876543210");
   const password = page.getByLabel("Password", { exact: true });
   await expect(password).toHaveAttribute("inputmode", "numeric");
@@ -42,7 +43,7 @@ test("English and Hindi switch immediately, preserve form input, persist after r
   await language.selectOption("hi");
   await expect(page.locator("html")).toHaveAttribute("lang", "hi");
   await expect(
-    page.getByRole("heading", { name: "LocalCart में लॉग इन करें" }),
+    page.getByRole("heading", { name: "TheHometownKart में लॉग इन करें" }),
   ).toBeVisible();
   await expect(page.getByLabel("ईमेल पता")).toHaveValue("neighbor@example.com");
   await expect(page.getByLabel("पासवर्ड", { exact: true })).toHaveValue(
@@ -87,7 +88,7 @@ test("Hindi shopkeeper queue preserves order data and sends status codes in Engl
   };
   const order = {
     _id: "000000000000000000000003",
-    orderNumber: "LC-TEST-1",
+    orderNumber: "THK-TEST-1",
     createdAt: new Date().toISOString(),
     orderStatus: "PENDING",
     fulfillmentMethod: "pickup",
@@ -186,4 +187,115 @@ test("email fields suggest Gmail after @ and support click, keyboard selection a
     "newneighbor@gmail.com",
   );
   await expect(page.getByLabel("Mobile number", { exact: true })).toBeFocused();
+});
+
+test("winter snow moves, can be paused and respects reduced motion", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/");
+  await expect(page.locator(".service-nav")).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "winter");
+  const snow = page.locator(".scene-snow");
+  const backgroundSnow = page.locator(".ambient-snow");
+  await expect(backgroundSnow).toBeVisible();
+  await expect(snow).toBeVisible();
+  await page.locator(".winter-scene img").evaluate((img) => img.decode());
+  const frame = () => snow.evaluate((el) => el.toDataURL());
+  const first = await frame();
+  await expect.poll(async () => (await frame()) !== first).toBe(true);
+  await page.screenshot({ path: "../artifacts/winter-home.png" });
+  // Check the rendered sky separately so white cards cannot pass as snow.
+  const sky = await page.screenshot({
+    style: "main, header, footer, .mobile-nav { visibility: hidden; }",
+  });
+  const { channels } = await sharp(sky).stats();
+  expect(channels[1].mean).toBeLessThan(120);
+  expect(channels[1].max).toBeGreaterThan(200);
+  for (const width of [320, 360, 390, 700, 768, 1061, 1180]) {
+    await page.setViewportSize({ width, height: 800 });
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+      String(width),
+    ).toBe(true);
+    const logo = await page.locator(".nav .brand span").boundingBox();
+    const control = await page.locator(".snow-control").boundingBox();
+    expect(logo.x + logo.width, String(width)).toBeLessThanOrEqual(control.x);
+    if (width === 390)
+      await page.screenshot({ path: "../artifacts/winter-mobile.png" });
+  }
+  await page.getByRole("button", { name: "Pause snowfall" }).click();
+  await expect(backgroundSnow).toHaveCount(0);
+  await expect(snow).toHaveCount(0);
+  await page.reload();
+  await page.getByRole("button", { name: "Start snowfall" }).click();
+  await expect(snow).toBeVisible();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(snow).toHaveCount(0);
+  await expect(backgroundSnow).toHaveCount(0);
+});
+test("new password and language work in a fresh browser", async ({
+  page,
+  browser,
+}) => {
+  await page.goto("/register");
+  const email = "preference@thehometownkart.test";
+  await page.getByLabel("Full name").fill("Test Customer");
+  await page.getByLabel("Email address").fill(email);
+  await page.getByLabel("Mobile number").fill("9876543210");
+  await page.getByLabel("Password", { exact: true }).fill("0192");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await page.getByRole("link", { name: "Change password" }).click();
+  await page.getByLabel("Current password").fill("0192");
+  await page.getByLabel("New password", { exact: true }).fill("0456");
+  await page.getByLabel("Confirm new password").fill("0457");
+  await page.getByRole("button", { name: "Update password" }).click();
+  await expect(page.getByText("Passwords do not match.")).toBeVisible();
+  await page.getByLabel("Confirm new password").fill("0456");
+  await page.getByRole("button", { name: "Update password" }).click();
+  await expect(page.getByText(/Password changed/)).toBeVisible();
+  const language = page.getByRole("combobox", { name: "Language / भाषा" });
+  await language.selectOption("hi");
+  await expect(language).toBeEnabled();
+  const next = await browser.newPage();
+  try {
+    await next.goto("/login");
+    await next.getByLabel("Email address").fill(email);
+    await next.getByLabel("Password", { exact: true }).fill("0456");
+    await next.getByRole("button", { name: "Sign in" }).click();
+    await expect(next.locator("html")).toHaveAttribute("lang", "hi");
+    await expect(next.getByRole("link", { name: "पासवर्ड बदलें" })).toBeVisible();
+  } finally {
+    await next.close();
+  }
+});
+
+test("admin can switch the whole site between winter and classic", async ({
+  page,
+}) => {
+  await page.goto("/login");
+  await page.getByLabel("Email address").fill("admin@thehometownkart.test");
+  await page
+    .getByLabel("Password", { exact: true })
+    .fill("test-admin-password-123");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/account$/);
+  await page.goto("/admin/settings");
+  await expect(
+    page.getByRole("link", { name: "Change password" }),
+  ).toHaveAttribute("href", "/account/password");
+  const theme = page.getByLabel("Site theme");
+  await expect(theme).toHaveValue("winter");
+  for (const value of ["classic", "winter"]) {
+    await theme.selectOption(value);
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", value);
+    await page.reload();
+    await expect(theme).toHaveValue(value);
+    await expect(page.locator(".snow-control")).toHaveCount(
+      value === "winter" ? 1 : 0,
+    );
+  }
 });

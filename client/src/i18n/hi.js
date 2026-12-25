@@ -13,8 +13,40 @@ export default {
   "Bring your shop online": "अपनी दुकान ऑनलाइन लाएँ",
   "Your favorite stores,": "आपकी पसंदीदा दुकानें,",
   "just a tap away.": "बस एक टैप दूर।",
-  "Shop nearby for everyday essentials. Pick up in store or get delivery where available.":
-    "रोज़मर्रा का सामान पास की दुकानों से खरीदें। खुद ले जाएँ या उपलब्ध होने पर घर पर मँगाएँ।",
+  "Buy from local shopkeepers you trust. Every order helps a neighborhood shop stay in business.":
+    "अपने भरोसेमंद दुकानदारों से खरीदें। हर ऑर्डर से आपके मोहल्ले की दुकानों का कारोबार चलता है।",
+  "Your neighborhood. Connected.": "आपका मोहल्ला, अब ऑनलाइन।",
+  "Local shops, a simpler way to shop.": "पास की दुकानों से खरीदारी अब आसान।",
+  "As more shopping moves online, small shops can lose regular customers. TheHometownKart lets you order from the same people you know and trust.":
+    "ऑनलाइन खरीदारी बढ़ने से छोटी दुकानें अपने नियमित ग्राहक खो सकती हैं। TheHometownKart पर आप उन्हीं दुकानदारों से सामान मँगा सकते हैं जिन्हें आप जानते हैं और जिन पर भरोसा करते हैं।",
+  "Your shopkeeper confirms what's in stock. Pick up your order or choose home delivery where available.":
+    "दुकानदार सामान की उपलब्धता की पुष्टि करते हैं। अपना ऑर्डर दुकान से लें या जहाँ उपलब्ध हो वहाँ होम डिलीवरी चुनें।",
+  "Pause snowfall": "बर्फ़बारी रोकें",
+  "Start snowfall": "बर्फ़बारी शुरू करें",
+  "Platform settings": "प्लैटफ़ॉर्म की सेटिंग",
+  "Site theme": "वेबसाइट की थीम",
+  "Winter with snowfall": "सर्दी और बर्फ़बारी",
+  Classic: "क्लासिक",
+  "Open admin dashboard →": "एडमिन डैशबोर्ड खोलें →",
+  "Change password": "पासवर्ड बदलें",
+  "Update password": "नया पासवर्ड सेव करें",
+  "Current password": "मौजूदा पासवर्ड",
+  "New password": "नया पासवर्ड",
+  "Confirm new password": "नया पासवर्ड दोबारा डालें",
+  "Current password is incorrect.": "मौजूदा पासवर्ड गलत है।",
+  "Use 4 digits or at least 12 characters.": "4 अंक या कम से कम 12 अक्षर डालें।",
+  "Use at least 12 characters.": "कम से कम 12 अक्षर डालें।",
+  "Choose a different password.": "मौजूदा पासवर्ड से अलग पासवर्ड चुनें।",
+  "Password must fit within 72 bytes.": "पासवर्ड 72 बाइट से बड़ा नहीं हो सकता।",
+  "Passwords do not match.": "दोनों पासवर्ड मेल नहीं खाते।",
+  "Too many password attempts. Try again in 15 minutes.":
+    "बहुत बार कोशिश की। 15 मिनट बाद फिर कोशिश करें।",
+  "Changing your password signs you out on other devices.":
+    "पासवर्ड बदलने पर दूसरे डिवाइस पर आप लॉग आउट हो जाएँगे।",
+  "Password changed. Other sessions have been signed out.":
+    "पासवर्ड बदल गया। दूसरे डिवाइस पर आप लॉग आउट हो गए हैं।",
+  "Couldn't save language to your account. Try again.":
+    "आपके खाते में भाषा सेव नहीं हो सकी। फिर कोशिश करें।",
   "Shop by category": "श्रेणी के अनुसार खरीदें",
   "Stores near you": "आसपास की दुकानें",
   "View all": "सभी देखें",
@@ -64,7 +96,7 @@ export default {
   "Online classes": "ऑनलाइन क्लासें",
   "Barber appointments": "नाई की अपॉइंटमेंट",
   "My bookings": "मेरी बुकिंग",
-  "Explore LocalCart": "LocalCart पर देखें",
+  "Explore TheHometownKart": "TheHometownKart पर देखें",
   "Find a barber": "नाई खोजें",
   "Teaching, gym and yoga · Live online sessions":
     "पढ़ाई, जिम और योग · लाइव ऑनलाइन क्लासें",
@@ -268,7 +300,7 @@ export default {
   "Good to have": "आपका फिर से",
   "you back.": "स्वागत है।",
   "Create your account": "अपना खाता बनाएँ",
-  "Sign in to LocalCart": "LocalCart में लॉग इन करें",
+  "Sign in to TheHometownKart": "TheHometownKart में लॉग इन करें",
   "Your next chapter of shopping local starts here.":
     "स्थानीय खरीदारी का आपका अगला कदम यहीं से शुरू होता है।",
   "Welcome back to your corner of the world.": "आपके अपने मोहल्ले में फिर से स्वागत है।",
@@ -414,7 +446,7 @@ export default {
   "Register your shop →": "अपनी दुकान रजिस्टर करें →",
   "Notifications →": "सूचनाएँ →",
   "Open shopkeeper dashboard →": "दुकानदार डैशबोर्ड खोलें →",
-  "Your LocalCart account": "आपका LocalCart खाता",
+  "Your TheHometownKart account": "आपका TheHometownKart खाता",
   Label: "पते का नाम",
   "Profile updated.": "प्रोफ़ाइल अपडेट हो गई।",
   "Listen to your neighborhood": "अपने मोहल्ले की ज़रूरतें सुनें",
@@ -506,7 +538,7 @@ export default {
   Sunday: "रविवार",
   "Create account": "खाता बनाएँ",
   "Already part of the neighborhood?": "पहले से हमारे साथ हैं?",
-  "New to LocalCart?": "LocalCart पर नए हैं?",
+  "New to TheHometownKart?": "TheHometownKart पर नए हैं?",
   "10-digit mobile number": "10 अंकों का मोबाइल नंबर",
   "Your local favorites": "आपकी पसंदीदा स्थानीय दुकानें",
   "Discover independent stores in your neighborhood.":
@@ -525,8 +557,8 @@ export default {
   Stationery: "स्टेशनरी",
   Pharmacy: "दवाइयाँ",
   Other: "अन्य",
-  "LocalCart connects you with existing neighborhood shops. No warehouses. Just local businesses, ready for a digital future.":
-    "LocalCart आपको मोहल्ले की दुकानों से जोड़ता है। स्थानीय कारोबार, डिजिटल भविष्य के लिए तैयार।",
+  "TheHometownKart connects you with existing neighborhood shops. No warehouses. Just local businesses, ready for a digital future.":
+    "TheHometownKart आपको मोहल्ले की दुकानों से जोड़ता है। स्थानीय कारोबार, डिजिटल भविष्य के लिए तैयार।",
   "Independent shops. Everyday essentials.": "स्थानीय दुकानें। रोज़ की ज़रूरतें।",
   "Good things, nearby.": "अच्छी चीज़ें, पास ही।",
   "Find it around the corner": "ज़रूरत का सामान, पास ही पाएँ",

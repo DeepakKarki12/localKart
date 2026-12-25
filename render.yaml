@@ -3,7 +3,7 @@
 # For a CDN frontend + API deployment, see docs/DEPLOYMENT.md.
 services:
   - type: web
-    name: localcart
+    name: thehometownkart
     runtime: node
     plan: free
     region: singapore

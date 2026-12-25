@@ -23,7 +23,7 @@ const env = {
   NODE_ENV: "test",
 };
 const auth = (user) => ({
-  Authorization: `Bearer ${jwt.sign({}, env.JWT_SECRET, { subject: user.id, issuer: "localcart", audience: "localcart-client", expiresIn: "1h" })}`,
+  Authorization: `Bearer ${jwt.sign({}, env.JWT_SECRET, { subject: user.id, issuer: "thehometownkart", audience: "thehometownkart-client", expiresIn: "1h" })}`,
 });
 const details = (extra = {}) => ({
   title: "Morning yoga",
