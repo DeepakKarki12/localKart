@@ -1,6 +1,7 @@
 import { useLanguage } from "../../i18n/LanguageContext";
 import { T } from "../../i18n/LanguageContext";
 import { useState } from "react";
+import { Trash2 } from "lucide-react";
 import { z } from "zod";
 import { useShop } from "./ShopPages";
 import {
@@ -16,6 +17,8 @@ import {
 } from "../../components/MarketUI";
 import { ImageUpload } from "../../components/ImageUpload";
 import { Button } from "../../components/UI";
+import { Dialog } from "../../components/Dialog";
+import { errorMessage } from "../../services/api";
 import { money, rupeesToPaise } from "../../utils/format";
 import { useCommerce } from "../../context/CommerceContext";
 const schema = z
@@ -62,6 +65,8 @@ export function Products() {
   const [edit, setEdit] = useState(null);
   const [show, setShow] = useState(false);
   const [selected, setSelected] = useState([]);
+  const [removing, setRemoving] = useState(null);
+  const remove = useAction();
   const [catalogSearch, setCatalogSearch] = useState("");
   const [barcode, setBarcode] = useState("");
   const { notify } = useCommerce();
@@ -82,6 +87,37 @@ export function Products() {
   function start(product) {
     setEdit(product);
     setShow(true);
+  }
+  function confirmRemoval() {
+    remove.mutate(
+      { method: "delete", url: `/products/${removing._id}/permanent` },
+      {
+        onSuccess: () => {
+          setSelected((ids) => ids.filter((id) => id !== removing._id));
+          if (edit?._id === removing._id) {
+            setEdit(null);
+            setShow(false);
+          }
+          if (page > 1 && products.data?.items.length === 1) setPage(page - 1);
+          setRemoving(null);
+        },
+      },
+    );
+  }
+  function removeButton(product) {
+    return (
+      <Button
+        className="secondary danger-text"
+        disabled={action.isPending}
+        onClick={() => {
+          remove.reset();
+          setRemoving(product);
+        }}
+      >
+        <Trash2 size={16} />
+        {t("Remove product")}
+      </Button>
+    );
   }
   const defaults = edit
     ? {
@@ -190,6 +226,38 @@ export function Products() {
           <T>{show ? "Close form" : "+ Add product"}</T>
         </Button>
       </PageHeading>
+      {removing && (
+        <Dialog
+          label={t("Remove product")}
+          onClose={() => !remove.isPending && setRemoving(null)}
+        >
+          <h2>{t("Remove {name}?", { name: removing.name })}</h2>
+          <p>
+            {t(
+              "This permanently removes the listing and its custom photo. Past orders stay in your records. To hide it temporarily, choose Archive instead.",
+            )}
+          </p>
+          {remove.error && (
+            <p className="notice" role="alert">
+              {t(errorMessage(remove.error))}
+            </p>
+          )}
+          <Button
+            className="secondary"
+            disabled={remove.isPending}
+            onClick={() => setRemoving(null)}
+          >
+            {t("Cancel")}
+          </Button>
+          <Button
+            className="danger remove-product-confirm"
+            busy={remove.isPending}
+            onClick={confirmRemoval}
+          >
+            {t("Confirm removal")}
+          </Button>
+        </Dialog>
+      )}
       {show && (
         <div className="panel">
           <h2>
@@ -310,13 +378,16 @@ export function Products() {
             }}
           />
           {edit?._id && (
-            <ImageUpload
-              type="product"
-              id={edit._id}
-              image={
-                products.data?.items.find((p) => p._id === edit._id)?.image
-              }
-            />
+            <>
+              <ImageUpload
+                type="product"
+                id={edit._id}
+                image={
+                  products.data?.items.find((p) => p._id === edit._id)?.image
+                }
+              />
+              {removeButton(edit)}
+            </>
           )}
           <p className="muted">
             <T>
@@ -466,6 +537,7 @@ export function Products() {
                           (show && edit?._id === product._id)
                         }
                       />
+                      {removeButton(product)}
                     </div>
                   </td>
                 </tr>

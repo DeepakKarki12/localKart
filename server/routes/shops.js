@@ -6,6 +6,8 @@ import {
   Category,
   Product,
   CatalogProduct,
+  MediaAsset,
+  Notification,
   Order,
 } from "../models/marketplace.js";
 import { User } from "../models/User.js";
@@ -56,7 +58,25 @@ export function shopsRoutes(env) {
           { $set: { role: "shopkeeper" } },
           { session },
         );
+        const admins = await User.find({
+          role: "admin",
+          accountStatus: "active",
+        })
+          .select("_id")
+          .session(session);
+        if (admins.length)
+          await Notification.insertMany(
+            admins.map((admin) => ({
+              recipientId: admin._id,
+              type: "SHOP_APPLICATION",
+              shopId: shop._id,
+              shopName: shop.name,
+              message: `${shop.name} is awaiting approval.`,
+            })),
+            { session },
+          );
       });
+      req.app.get("io")?.to("admins").emit("approvals:changed");
       res.status(201).json({ shop });
     },
   );
@@ -140,7 +160,9 @@ export function shopsRoutes(env) {
           $or: [
             { status: "ONGOING" },
             {
-              status: "WAITING",
+              status: mongoose.trusted({
+                $in: ["WAITING", "REQUESTED", "ACCEPTED"],
+              }),
               expiresAt: mongoose.trusted({ $gt: new Date() }),
             },
           ],
@@ -327,6 +349,44 @@ export function shopsRoutes(env) {
         await audit(req.user, "PRODUCT_ARCHIVE", product, {}, session);
     });
     res.json({ product });
+  });
+  router.delete("/products/:id/permanent", auth, async (req, res) => {
+    await mongoose.connection.transaction(async (session) => {
+      const product = await Product.findById(objectId(req.params.id)).session(
+        session,
+      );
+      if (!product) fail(404, "Product not found.");
+      await ownShop(req.user, product.shopId, { session });
+      // An unfinished order may still return reserved stock to this listing.
+      if (
+        await Order.exists({
+          shopId: product.shopId,
+          "items.productId": product._id,
+          orderStatus: mongoose.trusted({
+            $nin: ["COMPLETED", "CANCELLED", "REJECTED"],
+          }),
+        }).session(session)
+      )
+        fail(
+          409,
+          "This product has open orders. Archive it until those orders are closed.",
+        );
+      await product.deleteOne({ session });
+      if (product.image?.publicId)
+        await MediaAsset.updateOne(
+          {
+            publicId: product.image.publicId,
+            targetType: "product",
+            targetId: product._id,
+            state: "attached",
+          },
+          { $set: { state: "retired" } },
+          { session },
+        );
+      if (req.user.role === "admin")
+        await audit(req.user, "PRODUCT_REMOVE", product, {}, session);
+    });
+    res.status(204).end();
   });
   router.patch("/shops/:shopId/availability", auth, async (req, res) => {
     const values = z

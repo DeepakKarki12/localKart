@@ -23,6 +23,7 @@ import { SignInPrompt } from "../components/SignInPrompt";
 import { useData } from "../components/MarketUI";
 import { SnowControl, WinterTheme } from "../components/Snowfall";
 import { LanguageSelector } from "../components/LanguageSelector";
+import { NotificationSounds } from "../components/NotificationSound";
 
 const services = [
   ["/shops", "Stores", Store],
@@ -127,7 +128,11 @@ export function Layout() {
   const unread = useData(
     ["unread-notifications", user?.id],
     "/notifications?read=false&limit=1",
-    { enabled: !!user, refetchInterval: 15000 },
+    {
+      enabled: !!user,
+      refetchInterval: 15000,
+      refetchIntervalInBackground: true,
+    },
   );
   const unreadCount = unread.data?.total || 0;
   useLiveOrders();
@@ -202,7 +207,9 @@ export function Layout() {
         {shopping && <CustomerNavigation signedIn={!!user} />}
       </header>
       <main>
-        <Outlet />
+        <NotificationSounds unread={unread.data}>
+          <Outlet />
+        </NotificationSounds>
       </main>
       <SignInPrompt />
       <footer className="container footer">

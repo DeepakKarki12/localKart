@@ -5,7 +5,17 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { z } from "zod";
 import {
+  Check,
+  CheckCheck,
+  Clock3,
+  Gift,
+  Package,
+  Store,
+  Truck,
+} from "lucide-react";
+import {
   useData,
+  useAction,
   QueryState,
   Pagination,
   Status,
@@ -13,6 +23,9 @@ import {
   Form,
 } from "../../components/MarketUI";
 import { Button } from "../../components/UI";
+import { HomeVisitActions } from "../../components/HomeVisitActions";
+import { NotificationSoundButton } from "../../components/NotificationSound";
+import { useBarberQueue } from "../../hooks/useBarberQueue";
 import { useCommerce } from "../../context/CommerceContext";
 import { useAuth } from "../../context/AuthContext";
 import { money, dateTime, label } from "../../utils/format";
@@ -86,6 +99,66 @@ export function OrderDetail() {
     </section>
   );
 }
+function OrderProgress({ order, celebrate }) {
+  const { t } = useLanguage();
+  const steps = [
+    ["PENDING", Clock3],
+    ["ACCEPTED", Check],
+    ["PREPARING", Package],
+    order.fulfillmentMethod === "pickup"
+      ? ["READY_FOR_PICKUP", Store]
+      : ["OUT_FOR_DELIVERY", Truck],
+    ["COMPLETED", CheckCheck],
+  ];
+  const current = steps.findIndex(([status]) => status === order.orderStatus);
+  if (current === -1) return null;
+  return (
+    <div className="order-progress">
+      <div
+        className="order-track"
+        role="progressbar"
+        aria-label={t("Order progress")}
+        aria-valuemin={0}
+        aria-valuemax={steps.length}
+        aria-valuenow={current + 1}
+        aria-valuetext={t(label(order.orderStatus))}
+      >
+        <div style={{ transform: `scaleX(${(current + 1) / steps.length})` }} />
+      </div>
+      <ol className="order-steps">
+        {steps.map(([status, Icon], index) => (
+          <li
+            key={status}
+            className={index <= current ? "done" : ""}
+            aria-current={current === index ? "step" : undefined}
+          >
+            {celebrate && status === "COMPLETED" && current === index ? (
+              <i className="completion-gift" aria-hidden="true">
+                <Gift size={23} />
+                {Array.from({ length: 10 }, (_, i) => (
+                  <b key={i} style={{ "--angle": `${i * 36}deg` }} />
+                ))}
+              </i>
+            ) : (
+              <i aria-hidden="true">
+                {index < current ? <Check size={17} /> : <Icon size={17} />}
+              </i>
+            )}
+            <span>{t(label(status))}</span>
+          </li>
+        ))}
+      </ol>
+      <p className="order-progress-caption">
+        {t("Step {step} of {total}", {
+          step: current + 1,
+          total: steps.length,
+        })}
+        {" · "}
+        <strong>{t(label(order.orderStatus))}</strong>
+      </p>
+    </div>
+  );
+}
 export function OrderPanel({ order, manage = false }) {
   const { t } = useLanguage();
   const { user } = useAuth();
@@ -93,15 +166,6 @@ export function OrderPanel({ order, manage = false }) {
   const cache = useQueryClient();
   const navigate = useNavigate();
   const [reorderBusy, setReorderBusy] = useState(false);
-  const steps = [
-    "PENDING",
-    "ACCEPTED",
-    "PREPARING",
-    order.fulfillmentMethod === "pickup"
-      ? "READY_FOR_PICKUP"
-      : "OUT_FOR_DELIVERY",
-    "COMPLETED",
-  ];
   const next = {
     PENDING: "ACCEPTED",
     ACCEPTED: "PREPARING",
@@ -138,17 +202,11 @@ export function OrderPanel({ order, manage = false }) {
         </div>
         <Status value={order.orderStatus} />
       </div>
-      <div className="order-steps">
-        {steps.map((status, index) => (
-          <div
-            className={steps.indexOf(order.orderStatus) >= index ? "done" : ""}
-            key={status}
-          >
-            <i>{index + 1}</i>
-            <span>{t(label(status))}</span>
-          </div>
-        ))}
-      </div>
+      <OrderProgress
+        key={order._id}
+        order={order}
+        celebrate={!manage && user.role === "customer"}
+      />
       <div className="cart-layout">
         <div>
           <h3>
@@ -408,10 +466,20 @@ export function OrderPanel({ order, manage = false }) {
 }
 export function Notifications() {
   const { t } = useLanguage();
+  const { user } = useAuth();
   const query = useData("notifications", "/notifications?limit=50", {
     refetchInterval: 20000,
   });
-  const cache = useQueryClient();
+  const markRead = useAction();
+  const unread = useData(
+    ["unread-notifications", user.id],
+    "/notifications?read=false&limit=1",
+  );
+  const visitShop =
+    user.role === "shopkeeper" &&
+    query.data?.items.find((item) => item.type === "HOME_VISIT_REQUEST")
+      ?.shopId;
+  const visits = useBarberQueue(visitShop);
   const { notify } = useCommerce();
   const seen = useRef(new Set());
   const initialized = useRef(false);
@@ -433,6 +501,7 @@ export function Notifications() {
           new Notification("TheHometownKart", {
             body: notificationText(item, t),
             tag: item._id,
+            silent: true,
           });
         } catch {}
       }
@@ -443,31 +512,50 @@ export function Notifications() {
   return (
     <section className="container market-page">
       <PageHeading eyebrow="Stay in the loop" title={t("Notifications")}>
-        <Button
-          className="secondary"
-          onClick={async () => {
-            if (!("Notification" in window)) {
-              notify(
-                "This browser does not support notifications. Updates remain available here.",
-              );
-              return;
+        <div className="row-actions notification-controls">
+          <NotificationSoundButton />
+          <Button
+            disabled={!unread.data?.total || markRead.isPending}
+            busy={
+              markRead.isPending &&
+              markRead.variables?.url === "/notifications/read-all"
             }
-            const permission = await Notification.requestPermission();
-            const allow = permission === "granted";
-            setEnabled(allow);
-            localStorage.setItem(
-              "lc-browser-notifications",
-              allow ? "yes" : "no",
-            );
-            notify(
-              allow
-                ? "Browser notifications enabled while this page is open. Delivery is not guaranteed."
-                : "Notifications remain available in your inbox.",
-            );
-          }}
-        >
-          <T>{"Enable browser notifications"}</T>
-        </Button>
+            onClick={() =>
+              markRead.mutate({
+                method: "patch",
+                url: "/notifications/read-all",
+              })
+            }
+          >
+            <CheckCheck size={18} />
+            {t("Mark all as read")}
+          </Button>
+          <Button
+            className="secondary"
+            onClick={async () => {
+              if (!("Notification" in window)) {
+                notify(
+                  "This browser does not support notifications. Updates remain available here.",
+                );
+                return;
+              }
+              const permission = await Notification.requestPermission();
+              const allow = permission === "granted";
+              setEnabled(allow);
+              localStorage.setItem(
+                "lc-browser-notifications",
+                allow ? "yes" : "no",
+              );
+              notify(
+                allow
+                  ? "Browser notifications enabled while this page is open. Delivery is not guaranteed."
+                  : "Notifications remain available in your inbox.",
+              );
+            }}
+          >
+            <T>{"Enable browser notifications"}</T>
+          </Button>
+        </div>
       </PageHeading>
       <p className="muted">
         <T>
@@ -477,44 +565,75 @@ export function Notifications() {
         </T>
       </p>
       <QueryState query={query} empty={query.data?.items.length === 0}>
-        {query.data?.items.map((item) => (
-          <div
-            className={`panel notification ${item.read ? "read" : ""}`}
-            key={item._id}
-          >
-            <div>
-              {item.type === "PRODUCT_AVAILABLE" &&
-              item.shopSlug &&
-              item.productId ? (
-                <Link
-                  to={`/shop/${encodeURIComponent(item.shopSlug)}?product=${item.productId}`}
+        {query.data?.items.map((item) => {
+          const visit =
+            item.type === "HOME_VISIT_REQUEST" &&
+            visits.data?.items.find(
+              (ticket) => ticket._id === item.barberTicketId,
+            );
+          return (
+            <div
+              className={`panel notification ${item.read && !visit ? "read" : ""}`}
+              key={item._id}
+            >
+              <div>
+                {item.type === "PRODUCT_AVAILABLE" &&
+                item.shopSlug &&
+                item.productId ? (
+                  <Link
+                    to={`/shop/${encodeURIComponent(item.shopSlug)}?product=${item.productId}`}
+                  >
+                    {notificationText(item, t)} <T>{"View item"}</T>
+                  </Link>
+                ) : item.type === "SHOP_APPLICATION" ? (
+                  <Link to={`/admin/shops/${item.shopId}`}>
+                    {notificationText(item, t)}{" "}
+                    <span className="text-link">{t("Review store")}</span>
+                  </Link>
+                ) : item.type === "HOME_VISIT_REQUEST" ? (
+                  <>
+                    <Link to="/shopkeeper/bookings">
+                      {notificationText(item, t)}{" "}
+                      <span className="text-link">
+                        {t("Live barber queue")}
+                      </span>
+                    </Link>
+                    {visit && (
+                      <>
+                        <Status value={visit.status} />
+                        <HomeVisitActions ticket={visit} inbox />
+                      </>
+                    )}
+                  </>
+                ) : item.type === "BOOKING_UPDATE" ||
+                  item.type === "HOME_VISIT_UPDATE" ? (
+                  <Link to="/bookings">{notificationText(item, t)}</Link>
+                ) : item.orderId ? (
+                  <Link to={`/orders/${item.orderId}`}>
+                    {notificationText(item, t)}
+                  </Link>
+                ) : (
+                  <p>{item.message}</p>
+                )}
+                <small>{dateTime(item.createdAt)}</small>
+              </div>
+              {!item.read && (
+                <Button
+                  className="secondary"
+                  disabled={markRead.isPending}
+                  onClick={() =>
+                    markRead.mutate({
+                      method: "patch",
+                      url: `/notifications/${item._id}/read`,
+                    })
+                  }
                 >
-                  {notificationText(item, t)} <T>{"View item"}</T>
-                </Link>
-              ) : item.type === "BOOKING_UPDATE" ? (
-                <Link to="/bookings">{notificationText(item, t)}</Link>
-              ) : item.orderId ? (
-                <Link to={`/orders/${item.orderId}`}>
-                  {notificationText(item, t)}
-                </Link>
-              ) : (
-                <p>{item.message}</p>
+                  <T>{"Mark read"}</T>
+                </Button>
               )}
-              <small>{dateTime(item.createdAt)}</small>
             </div>
-            {!item.read && (
-              <Button
-                className="secondary"
-                onClick={async () => {
-                  await api.patch(`/notifications/${item._id}/read`);
-                  cache.invalidateQueries();
-                }}
-              >
-                <T>{"Mark read"}</T>
-              </Button>
-            )}
-          </div>
-        ))}
+          );
+        })}
       </QueryState>
     </section>
   );

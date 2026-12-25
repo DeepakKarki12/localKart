@@ -212,6 +212,9 @@ test("classes: provider schedules a session, customer reserves the last seat and
       second.page.getByRole("button", { name: "Reserve my seat" }),
     ).toBeEnabled();
     await second.page.getByRole("button", { name: "Reserve my seat" }).click();
+    await expect(
+      second.page.getByRole("link", { name: "Join online class" }),
+    ).toBeVisible();
     await owner.page
       .getByRole("button", { name: "Cancel session", exact: true })
       .click();
@@ -231,6 +234,142 @@ test("classes: provider schedules a session, customer reserves the last seat and
       customer.context.close(),
       second.context.close(),
     ]);
+  }
+});
+
+test("home visits require confirmation, show a private pin and allow inbox decisions", async ({
+  browser,
+}, testInfo) => {
+  const { owner, shop } = await createBusiness(
+    browser,
+    "BARBER",
+    "Visiting Barber",
+    "visiting",
+  );
+  const customer = await createUser(
+    browser,
+    "Riya Customer",
+    "home-visit@bookings.local",
+  );
+  const buyer = customer.page;
+  const barber = owner.page;
+  const errors = [];
+  const sent = [];
+  for (const page of [buyer, barber]) {
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.setViewportSize({ width: 360, height: 800 });
+  }
+  buyer.on("request", (request) => {
+    if (request.url().endsWith("/home-visits"))
+      sent.push(request.postDataJSON());
+  });
+  try {
+    const settings = await owner.context.request.patch(
+      `/api/shops/${shop._id}`,
+      {
+        headers: headers(owner),
+        data: { coordinates: { lat: 18.53, lng: 73.87 } },
+      },
+    );
+    expect(settings.status()).toBe(200);
+    await barber.goto("/shopkeeper/bookings");
+    await customer.context.grantPermissions([]);
+    await customer.context.setGeolocation({
+      latitude: 18.52,
+      longitude: 73.87,
+      accuracy: 500,
+    });
+    await buyer.goto(`/shop/${shop.slug}`);
+    const request = buyer.getByRole("button", {
+      name: "Request for home visit",
+    });
+    const confirm = buyer.getByRole("button", { name: "Confirm", exact: true });
+    await request.click();
+    await expect(buyer.getByText(/Allow precise location/)).toBeVisible();
+    await expect(confirm).toBeDisabled();
+    await customer.context.grantPermissions(["geolocation"]);
+    await buyer.getByRole("button", { name: "Try again" }).click();
+    await expect(buyer.getByText(/Location is too approximate/)).toBeVisible();
+    await expect(confirm).toBeDisabled();
+    await customer.context.setGeolocation({
+      latitude: 18.52,
+      longitude: 73.87,
+      accuracy: 12,
+    });
+    await buyer.getByRole("button", { name: "Try again" }).click();
+    await expect(confirm).toBeEnabled();
+    await noOverflow(buyer);
+    await expect(buyer.getByRole("dialog")).toBeInViewport({ ratio: 1 });
+    await buyer.screenshot({ path: testInfo.outputPath("confirm.png") });
+    await buyer.getByRole("button", { name: "Cancel", exact: true }).click();
+    await request.click();
+    await expect(confirm).toBeEnabled();
+    expect(sent).toEqual([]);
+    await confirm.click();
+    await expect(buyer).toHaveURL(/\/bookings$/);
+    expect(sent).toEqual([{ lat: 18.52, lng: 73.87, accuracy: 12 }]);
+    await expect(buyer.locator(".badge-requested")).toBeVisible();
+    await expect(buyer.locator(".queue-position, .arrival-alert")).toHaveCount(
+      0,
+    );
+    await expect(barber.locator(".home-visit-card")).toContainText(
+      "Riya Customer",
+    );
+    await expect(barber.locator(".home-visit-card")).toContainText("1.1 km");
+    await noOverflow(barber);
+    await barber.screenshot({
+      path: testInfo.outputPath("barber.png"),
+      fullPage: true,
+    });
+    await barber.goto("/notifications");
+    await barber.getByRole("button", { name: "View location" }).click();
+    const details = barber.getByRole("dialog");
+    await expect(details).toBeInViewport({ ratio: 1 });
+    await expect(details).toContainText("Riya Customer");
+    await expect(
+      details.getByRole("link", { name: "9876543210" }),
+    ).toHaveAttribute("href", "tel:9876543210");
+    await expect(
+      details.getByRole("link", { name: "Open in Google Maps" }),
+    ).toHaveAttribute("href", /query=18\.52%2C73\.87/);
+    await noOverflow(barber);
+    await expect(details).toBeInViewport({ ratio: 1 });
+    await details.getByRole("button", { name: "Close" }).click();
+    await barber.getByRole("button", { name: "Accept", exact: true }).click();
+    await expect(buyer.locator(".badge-accepted")).toBeVisible();
+    await barber.goto("/shopkeeper/bookings");
+    await barber.getByRole("button", { name: "Start home visit" }).click();
+    await expect(
+      barber
+        .locator(".ongoing-job")
+        .getByRole("button", { name: "View location" }),
+    ).toBeVisible();
+    await barber.getByRole("button", { name: "Complete job" }).click();
+    await expect(buyer.locator(".badge-completed")).toBeVisible();
+    await expect(
+      barber.getByRole("button", { name: "View location" }),
+    ).toHaveCount(0);
+    await buyer.goto(`/shop/${shop.slug}`);
+    await request.click();
+    await confirm.click();
+    await barber.getByRole("button", { name: "Reject", exact: true }).click();
+    await expect(buyer.locator(".badge-rejected")).toBeVisible();
+    await buyer.goto("/notifications");
+    await expect(
+      buyer.getByText(/Home visit with Visiting Barber · REJECTED/),
+    ).toBeVisible();
+    const readAll = buyer.getByRole("button", { name: "Mark all as read" });
+    await readAll.click();
+    await expect(readAll).toBeDisabled();
+    await expect(buyer.locator(".notification:not(.read)")).toHaveCount(0);
+    await expect(
+      buyer.getByRole("link", { name: /Notifications, .* unread/ }),
+    ).toHaveCount(0);
+    await noOverflow(buyer);
+    expect(errors).toEqual([]);
+  } finally {
+    await owner.context.close();
+    await customer.context.close();
   }
 });
 
@@ -325,8 +464,13 @@ test("barber: live positions, red arrival alert, swipe acceptance, absent-custom
       customers[1].page.getByText("REJECTED", { exact: true }),
     ).toBeVisible();
     await expect(third.locator(".queue-position strong")).toHaveText("1");
-    await owner.page.getByRole("slider", { name: "Swipe to accept" }).focus();
-    await owner.page.keyboard.press("End");
+    // The owner and customer receive independent live updates. Target the
+    // new first ticket so a late refresh cannot move focus off the slider.
+    await owner.page
+      .locator(".waiting-customer")
+      .filter({ hasText: customers[2].name })
+      .getByRole("slider", { name: "Swipe to accept" })
+      .press("End");
     await expect(owner.page.locator(".ongoing-job")).toContainText(
       customers[2].name,
     );
@@ -334,6 +478,9 @@ test("barber: live positions, red arrival alert, swipe acceptance, absent-custom
     await owner.page.getByRole("button", { name: "Complete job" }).click();
     await expect(third.getByText("COMPLETED", { exact: true })).toBeVisible();
     await owner.page.getByRole("button", { name: "Pause bookings" }).click();
+    await expect(
+      owner.page.getByRole("button", { name: "Open bookings" }),
+    ).toBeVisible();
     await third.goto(`/shop/${shop.slug}`);
     await expect(
       third.getByRole("button", { name: "Join the queue" }),

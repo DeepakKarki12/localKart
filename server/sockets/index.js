@@ -20,6 +20,7 @@ export function attachSockets(server, app, env) {
       )
         throw new Error("Unauthorized");
       socket.data.userId = user.id;
+      socket.data.role = user.role;
       socket.data.exp = claims.exp;
       next();
     } catch {
@@ -28,6 +29,7 @@ export function attachSockets(server, app, env) {
   });
   io.on("connection", (socket) => {
     socket.join(socket.data.userId);
+    if (socket.data.role === "admin") socket.join("admins");
     const timer = setTimeout(
       () => socket.disconnect(true),
       Math.max(0, socket.data.exp * 1000 - Date.now()),

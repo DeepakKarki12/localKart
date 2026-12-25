@@ -1,6 +1,89 @@
 import { test, expect } from "@playwright/test";
 import sharp from "sharp";
 
+for (const [role, path] of [
+  ["admin", "/admin/shops"],
+  ["shopkeeper", "/shopkeeper/requests"],
+  ["customer", "/orders"],
+]) {
+  test(`notification sound for ${role} plays only for new arrivals`, async ({
+    page,
+  }) => {
+    const user = { id: "000000000000000000000001", name: "Test", role };
+    const shop = {
+      _id: "000000000000000000000002",
+      businessType: "RETAIL",
+      approvalStatus: "APPROVED",
+      active: true,
+    };
+    const item = (id) => ({
+      _id: String(id),
+      message: "New alert",
+      createdAt: new Date(1730000000000 + id * 1000).toISOString(),
+    });
+    const inbox = [item(1)];
+    const requests = [];
+    await page.clock.install();
+    // Observe real Web Audio playback without replacing the audio graph.
+    await page.addInitScript(() => {
+      window.chimes = 0;
+      const start = OscillatorNode.prototype.start;
+      OscillatorNode.prototype.start = function (...args) {
+        start.apply(this, args);
+        if (this.context.state === "running") window.chimes++;
+      };
+    });
+    await page.route("**/api/**", async (route) => {
+      const { pathname } = new URL(route.request().url());
+      const list = pathname.endsWith("/notifications")
+        ? inbox
+        : pathname.endsWith("/requests")
+          ? requests
+          : [];
+      let body = { items: list, total: list.length, pages: 1 };
+      if (pathname.endsWith("/auth/refresh"))
+        body = { user, accessToken: "test-token" };
+      if (pathname.endsWith("/shops/mine")) body = { shop };
+      await route.fulfill({ json: body });
+    });
+    const count = () => page.evaluate(() => window.chimes);
+    const bell = page.locator('header a[href="/notifications"]');
+    await page.goto(path);
+    await expect(bell).toHaveText("1");
+    await page.getByRole("heading", { level: 1 }).first().click();
+    expect(await count()).toBe(0);
+    inbox.unshift(item(2));
+    await page.clock.fastForward(16000);
+    await expect(bell).toHaveText("2");
+    await expect.poll(count).toBe(1);
+    await page.clock.fastForward(16000);
+    inbox.shift();
+    await page.clock.fastForward(16000);
+    await expect(bell).toHaveText("1");
+    expect(await count()).toBe(1);
+    if (role === "shopkeeper") {
+      requests.unshift(item(3));
+      await page.clock.fastForward(16000);
+      await expect.poll(count).toBe(2);
+    }
+    await bell.click();
+    const toggle = page.getByRole("button", { name: "Notification sound" });
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-pressed", "false");
+    const before = await count();
+    inbox.unshift(item(4));
+    await page.clock.fastForward(16000);
+    await expect(bell).toHaveText("2");
+    expect(await count()).toBe(before);
+    await page.reload();
+    await expect(toggle).toHaveAttribute("aria-pressed", "false");
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+    await expect.poll(count).toBe(1);
+  });
+}
+
 test("mobile shopkeeper access and four-digit registration", async ({
   page,
 }) => {

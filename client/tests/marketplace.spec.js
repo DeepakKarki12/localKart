@@ -29,7 +29,7 @@ async function noOverflow(page) {
 }
 test("desktop: application, physical approval, inventory, customer checkout, live order, verified pickup", async ({
   browser,
-}) => {
+}, testInfo) => {
   const ownerContext = await browser.newContext();
   const adminContext = await browser.newContext();
   const customerContext = await browser.newContext();
@@ -61,6 +61,11 @@ test("desktop: application, physical approval, inventory, customer checkout, liv
   ).toBeVisible();
   await login(admin, "admin@thehometownkart.test", "test-admin-password-123");
   await admin.goto("/admin/shops");
+  const approvals = admin.locator('a[href="/admin/shops"] .sidebar-count');
+  await expect(approvals).toHaveText("1");
+  await expect(
+    admin.getByRole("link", { name: "Notifications, 1 unread" }),
+  ).toBeVisible();
   await admin
     .getByRole("row")
     .filter({ hasText: "Meera Neighborhood Groceries" })
@@ -74,6 +79,7 @@ test("desktop: application, physical approval, inventory, customer checkout, liv
     .fill("Verified owner and premises in person.");
   await admin.getByRole("button", { name: "Record decision" }).click();
   await expect(admin.getByText("APPROVED", { exact: true })).toBeVisible();
+  await expect(approvals).toHaveCount(0);
   await owner.goto("/shopkeeper/categories");
   await owner.getByLabel("Category name").fill("Dairy");
   await owner
@@ -109,6 +115,28 @@ test("desktop: application, physical approval, inventory, customer checkout, liv
   await owner.reload();
   await restore.click();
   await expect(archive).toBeVisible();
+  await owner.getByRole("button", { name: "+ Add product" }).click();
+  await owner
+    .getByLabel("Product name", { exact: true })
+    .fill("Temporary item");
+  await owner
+    .getByLabel("Category", { exact: true })
+    .selectOption({ label: "Dairy" });
+  await owner
+    .getByRole("button", { name: "Create product", exact: true })
+    .click();
+  const temporary = owner
+    .locator("tbody tr")
+    .filter({ hasText: "Temporary item" });
+  await temporary.getByRole("button", { name: "Remove product" }).click();
+  await owner
+    .getByRole("dialog")
+    .getByRole("button", { name: "Cancel" })
+    .click();
+  await temporary.getByRole("button", { name: "Remove product" }).click();
+  await owner.getByRole("button", { name: "Confirm removal" }).click();
+  await expect(temporary).toHaveCount(0);
+  await noOverflow(owner);
   await owner.setViewportSize({ width: 1280, height: 720 });
   await register(buyer, "buyer@thehometownkart.test", "Asha Customer");
   await buyer.goto("/shops");
@@ -126,6 +154,9 @@ test("desktop: application, physical approval, inventory, customer checkout, liv
   await buyer.getByRole("button", { name: /Submit order/ }).click();
   await expect(buyer).toHaveURL(/\/orders\//);
   await expect(buyer.getByText("PENDING", { exact: true })).toBeVisible();
+  const progress = buyer.getByRole("progressbar", { name: "Order progress" });
+  await expect(progress).toHaveAttribute("aria-valuenow", "1");
+  await expect(buyer.locator(".completion-gift")).toHaveCount(0);
   await expect(buyer.locator(".order-number-pending")).toHaveCSS(
     "color",
     "rgb(185, 28, 28)",
@@ -157,6 +188,16 @@ test("desktop: application, physical approval, inventory, customer checkout, liv
     timeout: 10000,
   });
   await owner.getByRole("button", { name: "Verify pickup & complete" }).click();
+  await expect(progress).toHaveAttribute("aria-valuenow", "5");
+  await expect(buyer.locator(".completion-gift")).toBeVisible();
+  await buyer.setViewportSize({ width: 360, height: 800 });
+  await expect(buyer.locator(".order-progress-caption")).toBeVisible();
+  await noOverflow(buyer);
+  await buyer.locator(".order-detail").screenshot({
+    path: testInfo.outputPath("complete.png"),
+    animations: "disabled",
+  });
+  await buyer.setViewportSize({ width: 1280, height: 720 });
   await expect(owner.locator(".order-detail")).toHaveCount(0);
   await owner.getByRole("link", { name: "Past orders", exact: true }).click();
   await expect(owner.locator(".badge-completed")).toBeVisible();

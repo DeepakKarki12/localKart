@@ -42,6 +42,18 @@
   min-height: 38px;
   gap: 7px;
 }
+.button.secondary.danger-text {
+  color: #aa291e;
+  --rim: #efc6c0;
+  --edge: #edc3bb;
+  --base: #fff5f3;
+}
+.button.remove-product-confirm {
+  --face: #c63426;
+  --base: #aa291e;
+  --rim: #8a2017;
+  --edge: #7d1c14;
+}
 .store-card .catalog-image.illustration,
 .store-hero .catalog-image.illustration {
   object-fit: contain;
@@ -525,6 +537,7 @@ textarea {
   backdrop-filter: blur(4px);
   z-index: 100;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
   padding: 20px;
 }
@@ -837,6 +850,61 @@ textarea {
   margin: 20px 0;
   line-height: 1.7;
 }
+.home-visit-request {
+  margin-top: 26px;
+  padding: 20px;
+  border-radius: 16px;
+  background: var(--wash);
+}
+.home-visit-request h3,
+.visit-details a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 750;
+}
+.home-visit-request > p {
+  margin: 8px 0 16px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.home-visit-request .product-modal .button:last-child {
+  width: 100%;
+}
+.visit-details {
+  display: grid;
+  gap: 6px;
+  margin: 14px 0;
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--wash);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.home-visit-card {
+  margin-top: 16px;
+  border-left: 4px solid var(--deep);
+}
+.home-visit-card h3,
+.home-visit-request h3 {
+  margin: 0;
+}
+.home-visit-card small,
+.visit-actions {
+  font-size: 14px;
+  color: var(--muted);
+}
+.visit-actions {
+  margin-top: 10px;
+}
+.ongoing-job .visit-actions .row-actions {
+  justify-content: center;
+  margin: 0;
+}
+.visit-actions .product-modal {
+  color: var(--ink);
+  text-align: left;
+}
 .queue-summary {
   display: flex;
   gap: 40px;
@@ -1140,7 +1208,7 @@ textarea {
   font-weight: 740;
   box-shadow: 0 3px 0 #8dcdad;
 }
-.dashboard-sidebar nav .sidebar-count {
+.dashboard-sidebar .sidebar-count {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1365,6 +1433,7 @@ td pre {
   color: var(--deep);
   line-height: 1.5;
 }
+.badge-requested,
 .badge-pending,
 .badge-pending_approval {
   background: #fff4d8;
@@ -1559,38 +1628,143 @@ td pre {
 .order-summary h3 {
   font-size: 19px;
 }
-.order-steps {
-  display: flex;
-  gap: 10px;
-  justify-content: space-between;
-  padding: 15px 0 30px;
+.order-progress {
+  margin: 22px 0 30px;
+  container-type: inline-size;
 }
-.order-steps > div {
+.order-progress-caption {
+  display: none;
+}
+.order-track {
+  height: 12px;
+  overflow: hidden;
+  background: var(--line);
+  border-radius: 999px;
+}
+.order-track > div {
+  height: 100%;
+  background: linear-gradient(90deg, var(--ink), var(--deep));
+  border-radius: inherit;
+  transform-origin: left;
+}
+.order-steps {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin-top: 16px;
+}
+.order-steps > li {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 7px;
-  flex: 1;
+  padding: 0 2px;
   text-align: center;
-  color: #9aa28d;
-  font-size: 12px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
   text-transform: capitalize;
 }
 .order-steps i {
-  border: 1px solid #e1e8d7;
+  border: 1px solid var(--line);
   border-radius: 50%;
   display: grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
-  font-style: normal;
+  width: 34px;
+  height: 34px;
+}
+@container (max-width: 390px) {
+  .order-steps li > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .order-progress-caption {
+    display: block;
+    text-align: center;
+    color: var(--muted);
+  }
+  .order-progress-caption strong {
+    color: var(--ink);
+    text-transform: capitalize;
+  }
 }
 .order-steps .done {
-  color: #2c7b46;
+  color: var(--deep);
+  font-weight: 700;
 }
 .order-steps .done i {
-  background: #e6f2df;
-  border-color: #bbd4a9;
+  background: var(--ink);
+  color: white;
+  border-color: transparent;
+}
+.order-steps [aria-current] i {
+  box-shadow: 0 0 0 5px var(--wash);
+}
+.order-steps .done .completion-gift {
+  position: relative;
+  background: #ffcb61;
+  color: #672d09;
+  box-shadow: 0 0 0 5px #fff2cd;
+}
+.completion-gift b {
+  position: absolute;
+  width: 5px;
+  height: 8px;
+  border-radius: 2px;
+  background: #ef6848;
+  opacity: 0;
+}
+.completion-gift b:nth-child(2n) {
+  background: #08a77b;
+}
+.completion-gift b:nth-child(3n) {
+  background: #ffb627;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .order-track > div {
+    animation: order-fill 650ms ease-out;
+    transition: transform 650ms ease-in-out;
+  }
+  .completion-gift {
+    animation: gift-pop 650ms 420ms both;
+  }
+  .completion-gift b {
+    animation: gift-confetti 740ms 650ms ease-out;
+  }
+}
+@keyframes order-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes gift-pop {
+  0% {
+    transform: scale(0.3) translateY(10px);
+    opacity: 0;
+  }
+  48% {
+    transform: translateY(-7px) rotate(-12deg) scale(1.35);
+    opacity: 1;
+  }
+  75% {
+    transform: rotate(7deg) scale(0.95);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes gift-confetti {
+  0% {
+    opacity: 1;
+    transform: rotate(var(--angle)) translateY(-15px);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--angle)) translateY(-38px) rotate(150deg);
+  }
 }
 .order-detail .section-title h2 {
   font-size: 19px;
@@ -1650,6 +1824,15 @@ td pre {
   justify-content: space-between;
   align-items: center;
   gap: 20px;
+}
+.notification-controls {
+  margin-top: 0;
+}
+.notification > div {
+  overflow-wrap: anywhere;
+}
+.notification .badge {
+  margin-left: 8px;
 }
 .notification small {
   display: block;
@@ -2167,6 +2350,12 @@ td pre {
   .modal-backdrop {
     padding: 12px;
   }
+  .visit-actions .row-actions .button {
+    flex: 1;
+  }
+  .visit-actions .row-actions .button:first-child {
+    flex-basis: 100%;
+  }
   .product-modal {
     padding: 20px;
     max-height: 85vh;
@@ -2249,16 +2438,12 @@ td pre {
     font-size: 14px;
     overflow-wrap: anywhere;
   }
-  .order-steps {
-    gap: 4px;
-  }
-  .order-steps > div {
-    font-size: 8px;
-    line-height: 1.5;
+  .order-steps > li {
+    font-size: 11px;
   }
   .order-steps i {
-    width: 26px;
-    height: 26px;
+    width: 30px;
+    height: 30px;
   }
   .notification {
     align-items: flex-start;

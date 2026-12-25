@@ -152,6 +152,22 @@ test("Phase 2: customer applies atomically and becomes a pending shopkeeper", as
       .expect(201)
   ).body.shop;
   assert.equal(shop.approvalStatus, "PENDING_APPROVAL");
+  await request(app)
+    .get("/api/admin/pending-approvals")
+    .set(auth(owner.token))
+    .expect(403);
+  await request(app)
+    .get("/api/admin/pending-approvals")
+    .set(auth(admin.token))
+    .expect(200, { total: 2 });
+  assert.equal(
+    await Notification.countDocuments({
+      recipientId: admin.id,
+      type: "SHOP_APPLICATION",
+      read: false,
+    }),
+    2,
+  );
   assert.equal(shop.active, false);
   assert.equal((await User.findById(owner.id)).role, "shopkeeper");
   await request(app)
@@ -207,6 +223,14 @@ test("Phase 2: owner cannot self-approve or set delivery, admin must verify phys
     undefined,
   );
   assert.equal(await AuditLog.countDocuments({ action: "SHOP_APPROVED" }), 2);
+  await request(app)
+    .get("/api/admin/pending-approvals")
+    .set(auth(admin.token))
+    .expect(200, { total: 0 });
+  assert.equal(
+    await Notification.countDocuments({ recipientId: admin.id, read: false }),
+    0,
+  );
 });
 test("Phase 3: categories, product creation/editing and cross-shop ownership protection", async () => {
   category = (
@@ -974,6 +998,64 @@ test("optional MRP and availability-only inventory work while out-of-stock and a
   assert.equal(restored.availabilityStatus, "OUT_OF_STOCK");
   assert.equal(restored.price, item.price);
   await request(app).get(`/api/products/${item._id}`).expect(200);
+});
+test("permanent removal respects store ownership, reserved stock, photo cleanup and order history", async () => {
+  const item = await Product.create({
+    ...listing(),
+    shopId: shop._id,
+    image: { publicId: "test-private-photo" },
+  });
+  const asset = await MediaAsset.create({
+    targetType: "product",
+    targetId: item.id,
+    publicId: item.image.publicId,
+    state: "attached",
+  });
+  const remove = (token) =>
+    request(app).delete(`/api/products/${item.id}/permanent`).set(auth(token));
+  await remove(other.token).expect(403);
+  await remove(buyer.token).expect(403);
+  const order = (
+    await place({
+      ...payload(),
+      items: [{ productId: item.id, quantity: 1 }],
+    }).expect(201)
+  ).body.order;
+  await remove(owner.token).expect(409);
+  await request(app)
+    .patch(`/api/orders/${order._id}/status`)
+    .set(auth(buyer.token))
+    .send({ status: "CANCELLED", reason: "Change of plans" })
+    .expect(200);
+  await remove(owner.token).expect(204);
+  assert.equal(await Product.findById(item.id), null);
+  assert.equal((await MediaAsset.findById(asset.id)).state, "retired");
+  assert.equal((await Order.findById(order._id)).items[0].name, item.name);
+  await remove(owner.token).expect(404);
+});
+test("mark all read covers the full inbox and only the authenticated recipient", async () => {
+  await Notification.insertMany(
+    Array.from({ length: 55 }, () => ({
+      recipientId: buyer.id,
+      type: "BOOKING_UPDATE",
+    })),
+  );
+  const otherNotice = await Notification.create({
+    recipientId: owner.id,
+    type: "NEW_ORDER",
+  });
+  const url = "/api/notifications/read-all";
+  await request(app).patch(url).expect(401);
+  await request(app).patch(url).set(auth(buyer.token)).expect(200);
+  assert.equal(
+    await Notification.countDocuments({ recipientId: buyer.id, read: false }),
+    0,
+  );
+  assert.equal((await Notification.findById(otherNotice.id)).read, false);
+  await request(app)
+    .patch(url)
+    .set(auth(buyer.token))
+    .expect(200, { updated: 0 });
 });
 test("missing Cloudinary configuration fails explicitly without saving an upload asset", async () => {
   const isolated = createApp(env);

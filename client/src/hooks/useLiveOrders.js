@@ -21,6 +21,7 @@ export function useLiveOrders() {
       notify("An order has been updated.");
     });
     socket.on("bookings:changed", () => cache.invalidateQueries());
+    socket.on("approvals:changed", () => cache.invalidateQueries());
     return () => socket.disconnect();
   }, [user?.id, passwordChanges, cache, notify]);
 }

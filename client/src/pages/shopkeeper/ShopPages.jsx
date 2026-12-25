@@ -1,6 +1,6 @@
 import { useLanguage } from "../../i18n/LanguageContext";
 import { T } from "../../i18n/LanguageContext";
-import { Link, useOutletContext } from "react-router-dom";
+import { Link, useLocation, useOutletContext } from "react-router-dom";
 import {
   CheckCheck,
   Clock3,
@@ -531,15 +531,34 @@ function OpeningHours({ shop }) {
 function Coordinates({ shop }) {
   const action = useAction();
   const { notify } = useCommerce();
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (hash === "#store-location")
+      document
+        .getElementById("store-location")
+        ?.scrollIntoView({ block: "center" });
+  }, [hash]);
   return (
-    <div className="panel">
+    <div className="panel" id="store-location">
       <h2>
         <T>{"Approximate store location"}</T>
       </h2>
       <p className="muted">
-        Optional. Helps nearby customers see approximate straight-line distance.
-        Delivery eligibility uses configured PIN codes.
+        {shop.businessType === "BARBER" ? (
+          <T>
+            {
+              "Save your location while at the shop to see how far away home visits are."
+            }
+          </T>
+        ) : (
+          "Optional. Helps nearby customers see approximate straight-line distance. Delivery eligibility uses configured PIN codes."
+        )}
       </p>
+      {shop.coordinates?.lat != null && shop.coordinates?.lng != null && (
+        <p>
+          {shop.coordinates.lat.toFixed(6)}, {shop.coordinates.lng.toFixed(6)}
+        </p>
+      )}
       <Button
         className="secondary"
         onClick={() => {
@@ -559,7 +578,7 @@ function Coordinates({ shop }) {
               }),
             () =>
               notify("Location unavailable. Try again while at your store."),
-            { timeout: 10000 },
+            { timeout: 15000, enableHighAccuracy: true, maximumAge: 0 },
           );
         }}
       >

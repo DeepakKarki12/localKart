@@ -8,11 +8,25 @@ import {
   ClassSession,
   ClassBooking,
   BarberTicket,
+  HomeVisitLocation,
 } from "../models/bookings.js";
 import { fail, objectId, paged } from "../utils/http.js";
 import { openingState } from "../../shared/opening-hours.js";
+import { distanceKm, maxVisitAccuracyMetres } from "../../shared/location.js";
 
 const future = () => mongoose.trusted({ $gt: new Date() });
+const unstarted = ["WAITING", "REQUESTED", "ACCEPTED"];
+const activeTickets = () => ({
+  $or: [
+    { status: mongoose.trusted({ $in: unstarted }), expiresAt: future() },
+    { status: "ONGOING" },
+  ],
+});
+const visitSchema = z.strictObject({
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+  accuracy: z.number().nonnegative().max(maxVisitAccuracyMetres),
+});
 const sessionSchema = z
   .object({
     title: z.string().trim().min(2).max(120),
@@ -61,7 +75,10 @@ export function nextIndiaMidnight(now = new Date()) {
 }
 function ticketValue(ticket, position = null) {
   const value = ticket.toObject ? ticket.toObject() : { ...ticket };
-  if (value.status === "WAITING" && new Date(value.expiresAt) <= new Date())
+  if (
+    unstarted.includes(value.status) &&
+    new Date(value.expiresAt) <= new Date()
+  )
     value.status = "EXPIRED";
   return {
     ...value,
@@ -69,15 +86,21 @@ function ticketValue(ticket, position = null) {
     arriveNow: value.status === "WAITING" && position != null && position <= 2,
   };
 }
-async function notification(customerId, title, status, session) {
+async function notification(
+  customerId,
+  title,
+  status,
+  session,
+  homeVisit = false,
+) {
   await Notification.create(
     [
       {
         recipientId: customerId,
-        type: "BOOKING_UPDATE",
+        type: homeVisit ? "HOME_VISIT_UPDATE" : "BOOKING_UPDATE",
         bookingTitle: title,
         bookingStatus: status,
-        message: `Booking update: ${title} · ${status.toLowerCase().replaceAll("_", " ")}.`,
+        message: `${homeVisit ? "Home visit" : "Booking update"}: ${title} · ${status.toLowerCase().replaceAll("_", " ")}.`,
       },
     ],
     { session },
@@ -368,6 +391,7 @@ export function bookingRoutes(env) {
     const ongoing = await BarberTicket.findOne({
       shopId: shop._id,
       status: "ONGOING",
+      homeVisit: mongoose.trusted({ $ne: true }),
     }).select("number");
     res.json({
       waiting,
@@ -381,23 +405,24 @@ export function bookingRoutes(env) {
     owner,
     async (req, res) => {
       const shop = await typedShop(req.user, req.params.shopId, "BARBER");
-      const filter = {
-        shopId: shop._id,
-        $or: [
-          { status: "WAITING", expiresAt: future() },
-          { status: "ONGOING" },
-        ],
-      };
+      const filter = { shopId: shop._id, ...activeTickets() };
       const items = await BarberTicket.find(filter).sort({ number: 1 });
-      const waiting = items.filter((item) => item.status === "WAITING");
+      const visits = items.filter((item) => item.homeVisit);
+      const distances = new Map();
+      if (req.user.role === "shopkeeper" && visits.length) {
+        const locations = await HomeVisitLocation.find({
+          _id: mongoose.trusted({ $in: visits.map((item) => item._id) }),
+        }).select("lat lng");
+        for (const point of locations)
+          distances.set(point.id, distanceKm(point, shop.coordinates));
+      }
+      let position = 0;
       res.json({
         accepting: shop.barberQueueOpen,
-        items: items.map((item) =>
-          ticketValue(
-            item,
-            waiting.findIndex((ticket) => ticket.id === item.id) + 1,
-          ),
-        ),
+        items: items.map((item) => ({
+          ...ticketValue(item, item.status === "WAITING" ? ++position : null),
+          ...(item.homeVisit && { distanceKm: distances.get(item.id) ?? null }),
+        })),
       });
     },
   );
@@ -412,9 +437,9 @@ export function bookingRoutes(env) {
         {
           shopId: req.params.shopId,
           $or: [
-            { status: mongoose.trusted({ $nin: ["WAITING", "ONGOING"] }) },
+            { status: mongoose.trusted({ $nin: [...unstarted, "ONGOING"] }) },
             {
-              status: "WAITING",
+              status: mongoose.trusted({ $in: unstarted }),
               expiresAt: mongoose.trusted({ $lte: new Date() }),
             },
           ],
@@ -425,52 +450,106 @@ export function bookingRoutes(env) {
       res.json(result);
     },
   );
-  router.post(
-    "/shops/:shopId/barber-queue/join",
+  router.get(
+    "/barber-bookings/:id/location",
     auth,
-    customer,
+    requireRole("shopkeeper"),
     async (req, res) => {
-      let ticket;
-      await mongoose.connection.transaction(async (session) => {
-        const shop = await lockPublicShop(req.params.shopId, "BARBER", session);
-        if (!shop.barberQueueOpen || !openingState(shop).open)
-          fail(409, "This barber is not accepting bookings right now.");
-        await BarberTicket.updateMany(
+      const ticket = await BarberTicket.findOne({
+        _id: objectId(req.params.id),
+        homeVisit: true,
+        ...activeTickets(),
+      });
+      if (!ticket) fail(404, "This home visit is no longer active.");
+      await typedShop(req.user, ticket.shopId, "BARBER");
+      const location = await HomeVisitLocation.findById(ticket._id).select(
+        "lat lng accuracy phone -_id",
+      );
+      if (!location) fail(404, "Location unavailable.");
+      res.json({ location });
+    },
+  );
+  async function bookBarber(req, res, location) {
+    let ticket;
+    await mongoose.connection.transaction(async (session) => {
+      const shop = await lockPublicShop(req.params.shopId, "BARBER", session);
+      if (!shop.barberQueueOpen || !openingState(shop).open)
+        fail(409, "This barber is not accepting bookings right now.");
+      await BarberTicket.updateMany(
+        {
+          shopId: shop._id,
+          status: mongoose.trusted({ $in: unstarted }),
+          expiresAt: mongoose.trusted({ $lte: new Date() }),
+        },
+        { $set: { status: "EXPIRED" } },
+        { session },
+      );
+      if (
+        await BarberTicket.exists({
+          shopId: shop._id,
+          customerId: req.user.id,
+          ...activeTickets(),
+        }).session(session)
+      )
+        fail(409, "You already have an active appointment here.");
+      shop.barberSequence += 1;
+      await shop.save({ session });
+      [ticket] = await BarberTicket.create(
+        [
           {
             shopId: shop._id,
-            status: "WAITING",
-            expiresAt: mongoose.trusted({ $lte: new Date() }),
-          },
-          { $set: { status: "EXPIRED" } },
-          { session },
-        );
-        if (
-          await BarberTicket.exists({
-            shopId: shop._id,
             customerId: req.user.id,
-            status: mongoose.trusted({ $in: ["WAITING", "ONGOING"] }),
-          }).session(session)
-        )
-          fail(409, "You already have an active appointment here.");
-        shop.barberSequence += 1;
-        await shop.save({ session });
-        [ticket] = await BarberTicket.create(
+            customerName: req.user.name,
+            homeVisit: !!location,
+            status: location ? "REQUESTED" : "WAITING",
+            number: shop.barberSequence,
+            expiresAt: nextIndiaMidnight(),
+          },
+        ],
+        { session },
+      );
+      if (location) {
+        await HomeVisitLocation.create(
           [
             {
-              shopId: shop._id,
-              customerId: req.user.id,
-              customerName: req.user.name,
-              number: shop.barberSequence,
-              expiresAt: nextIndiaMidnight(),
+              _id: ticket._id,
+              ...location,
+              phone: req.user.phone,
+              expiresAt: ticket.expiresAt,
             },
           ],
           { session },
         );
-        await notification(req.user.id, shop.name, "WAITING", session);
-      });
-      await broadcast(req, ticket.shopId, req.user.id);
-      res.status(201).json({ ticket });
-    },
+        await Notification.create(
+          [
+            {
+              recipientId: shop.ownerId,
+              type: "HOME_VISIT_REQUEST",
+              bookingTitle: ticket.customerName,
+              barberTicketId: ticket._id,
+              shopId: shop._id,
+              message: `Home visit request from ${ticket.customerName}.`,
+            },
+          ],
+          { session },
+        );
+      }
+      await notification(
+        req.user.id,
+        shop.name,
+        ticket.status,
+        session,
+        ticket.homeVisit,
+      );
+    });
+    await broadcast(req, ticket.shopId, req.user.id);
+    res.status(201).json({ ticket });
+  }
+  router.post("/shops/:shopId/barber-queue/join", auth, customer, (req, res) =>
+    bookBarber(req, res),
+  );
+  router.post("/shops/:shopId/home-visits", auth, customer, (req, res) =>
+    bookBarber(req, res, visitSchema.parse(req.body)),
   );
   router.get("/barber-bookings/my", auth, customer, async (req, res) => {
     const result = await paged(
@@ -504,7 +583,13 @@ export function bookingRoutes(env) {
   router.patch("/barber-bookings/:id", auth, async (req, res) => {
     const values = z
       .object({
-        status: z.enum(["ONGOING", "COMPLETED", "REJECTED", "CANCELLED"]),
+        status: z.enum([
+          "ACCEPTED",
+          "ONGOING",
+          "COMPLETED",
+          "REJECTED",
+          "CANCELLED",
+        ]),
         reason: z.string().trim().min(3).max(300).optional(),
       })
       .strict()
@@ -519,14 +604,19 @@ export function bookingRoutes(env) {
         req.user.role === "customer" &&
         String(ticket.customerId) === req.user.id;
       if (isCustomer) {
-        if (values.status !== "CANCELLED" || ticket.status !== "WAITING")
-          fail(409, "Only a waiting appointment can be cancelled.");
+        if (values.status !== "CANCELLED" || !unstarted.includes(ticket.status))
+          fail(
+            409,
+            "Only an appointment that has not started can be cancelled.",
+          );
         await Shop.updateOne(
           { _id: ticket.shopId },
           { $inc: { revision: 1 } },
           { session },
         );
       } else {
+        if (ticket.homeVisit && req.user.role !== "shopkeeper")
+          fail(403, "Only the barber can manage this home visit.");
         const shop = await typedShop(
           req.user,
           ticket.shopId,
@@ -541,10 +631,13 @@ export function bookingRoutes(env) {
         if (values.status === "CANCELLED")
           fail(400, "Use reject with a reason for an absent customer.");
       }
-      if (ticket.status === "WAITING" && ticket.expiresAt <= new Date())
+      if (unstarted.includes(ticket.status) && ticket.expiresAt <= new Date())
         fail(409, "This appointment has expired.");
-      if (values.status === "ONGOING") {
-        if (ticket.status !== "WAITING")
+      if (values.status === "ACCEPTED") {
+        if (!ticket.homeVisit || ticket.status !== "REQUESTED")
+          fail(409, "Only a new home visit request can be accepted.");
+      } else if (values.status === "ONGOING") {
+        if (ticket.status !== (ticket.homeVisit ? "ACCEPTED" : "WAITING"))
           fail(409, "Only waiting appointments can be started.");
         if (
           await BarberTicket.exists({
@@ -553,36 +646,65 @@ export function bookingRoutes(env) {
           }).session(session)
         )
           fail(409, "Complete the ongoing job first.");
-        const first = await BarberTicket.findOne({
-          shopId: ticket.shopId,
-          status: "WAITING",
-          expiresAt: future(),
-        })
-          .sort({ number: 1 })
-          .session(session);
-        if (!first || first.id !== ticket.id)
-          fail(
-            409,
-            "Start the first waiting customer before this appointment.",
+        if (ticket.homeVisit) {
+          const result = await HomeVisitLocation.updateOne(
+            { _id: ticket._id },
+            { $unset: { expiresAt: 1 } },
+            { session },
           );
+          if (!result.matchedCount) fail(409, "This location has expired.");
+        } else {
+          const first = await BarberTicket.findOne({
+            shopId: ticket.shopId,
+            status: "WAITING",
+            expiresAt: future(),
+          })
+            .sort({ number: 1 })
+            .session(session);
+          if (!first || first.id !== ticket.id)
+            fail(
+              409,
+              "Start the first waiting customer before this appointment.",
+            );
+        }
         ticket.startedAt = new Date();
       } else if (values.status === "COMPLETED") {
         if (ticket.status !== "ONGOING")
           fail(409, "Only an ongoing job can be completed.");
         ticket.completedAt = new Date();
       } else if (values.status === "REJECTED") {
-        if (ticket.status !== "WAITING" || !values.reason)
+        if (ticket.homeVisit && ticket.status !== "REQUESTED")
+          fail(409, "Only a new home visit request can be rejected.");
+        if (
+          !ticket.homeVisit &&
+          (ticket.status !== "WAITING" || !values.reason)
+        )
           fail(
             409,
             "Only waiting appointments can be rejected, with a reason.",
           );
-      } else if (ticket.status !== "WAITING")
-        fail(409, "This appointment is no longer waiting.");
+      }
+      if (ticket.homeVisit) {
+        if (ticket.status === "REQUESTED")
+          await Notification.updateOne(
+            { barberTicketId: ticket._id, type: "HOME_VISIT_REQUEST" },
+            { $set: { read: true } },
+            { session },
+          );
+        if (["CANCELLED", "REJECTED", "COMPLETED"].includes(values.status))
+          await HomeVisitLocation.deleteOne({ _id: ticket._id }, { session });
+      }
       ticket.status = values.status;
       ticket.reason = values.reason;
       await ticket.save({ session });
       const shop = await Shop.findById(ticket.shopId).session(session);
-      await notification(ticket.customerId, shop.name, ticket.status, session);
+      await notification(
+        ticket.customerId,
+        shop.name,
+        ticket.status,
+        session,
+        ticket.homeVisit,
+      );
     });
     await broadcast(req, ticket.shopId, ticket.customerId);
     res.json({ ticket });

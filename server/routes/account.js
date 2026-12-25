@@ -41,6 +41,13 @@ export function accountRoutes(env) {
       filter.read = z.enum(["true", "false"]).parse(req.query.read) === "true";
     res.json(await paged(Notification, filter, req.query));
   });
+  router.patch("/notifications/read-all", async (req, res) => {
+    const result = await Notification.updateMany(
+      { recipientId: req.user.id, read: false },
+      { $set: { read: true } },
+    );
+    res.json({ updated: result.modifiedCount });
+  });
   router.patch("/notifications/:id/read", async (req, res) => {
     const notification = await Notification.findOneAndUpdate(
       { _id: objectId(req.params.id), recipientId: req.user.id },

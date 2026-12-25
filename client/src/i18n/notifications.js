@@ -1,4 +1,13 @@
 export function notificationText(item, t) {
+  if (item.type === "SHOP_APPLICATION")
+    return t("{shop} submitted a store application.", { shop: item.shopName });
+  if (item.type === "HOME_VISIT_REQUEST")
+    return t("Home visit request from {name}.", { name: item.bookingTitle });
+  if (item.type === "HOME_VISIT_UPDATE")
+    return t("Home visit with {shop} · {status}", {
+      shop: item.bookingTitle,
+      status: t(item.bookingStatus),
+    });
   if (item.type === "BOOKING_UPDATE" && item.bookingTitle && item.bookingStatus)
     return t("Booking update: {title} · {status}.", {
       title: item.bookingTitle,

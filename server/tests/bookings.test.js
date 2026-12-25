@@ -13,6 +13,7 @@ import {
   ClassSession,
   ClassBooking,
   BarberTicket,
+  HomeVisitLocation,
 } from "../models/bookings.js";
 import { nextIndiaMidnight } from "../routes/bookings.js";
 
@@ -110,6 +111,7 @@ beforeEach(async () => {
     ClassSession.deleteMany({}),
     ClassBooking.deleteMany({}),
     BarberTicket.deleteMany({}),
+    HomeVisitLocation.deleteMany({}),
     Notification.deleteMany({}),
   ]);
   await Shop.updateMany(
@@ -323,6 +325,136 @@ test("barber queue numbers are ordered, private, and positions one and two carry
     .get(`/api/manage/shops/${salon.id}/barber-queue`)
     .set(auth(stranger))
     .expect(403);
+});
+
+const point = { lat: 18.52, lng: 73.87, accuracy: 12 };
+const visit = (user, data = point) =>
+  request(app)
+    .post(`/api/shops/${salon.id}/home-visits`)
+    .set(auth(user))
+    .send(data);
+const locationFor = (ticket, user) =>
+  request(app)
+    .get(`/api/barber-bookings/${ticket._id}/location`)
+    .set(auth(user));
+
+test("home visits have a private location, an owner decision and no effect on waiting positions", async () => {
+  await Shop.findByIdAndUpdate(salon.id, {
+    coordinates: { lat: 18.53, lng: 73.87 },
+  });
+  const ticket = (await visit(customers[0]).expect(201)).body.ticket;
+  assert.equal(ticket.status, "REQUESTED");
+  assert.equal(ticket.homeVisit, true);
+  assert.equal(ticket.lat, undefined);
+  const notice = await Notification.findOne({
+    recipientId: barber.id,
+    type: "HOME_VISIT_REQUEST",
+  });
+  assert.equal(String(notice.barberTicketId), ticket._id);
+  assert.equal(notice.read, false);
+  assert.ok(!JSON.stringify(notice).includes(String(point.lat)));
+  await join(customers[0]).expect(409);
+  await visit(customers[0]).expect(409);
+  await change(ticket, stranger, "ACCEPTED").expect(403);
+  await change(ticket, customers[0], "ACCEPTED").expect(409);
+  await change(ticket, barber, "ONGOING").expect(409);
+  await request(app)
+    .patch(`/api/shops/${salon.id}`)
+    .set(auth(barber))
+    .send({ businessType: "CLASSES" })
+    .expect(409);
+  for (const person of [customers[0], customers[1], stranger])
+    await locationFor(ticket, person).expect(403);
+  assert.deepEqual(
+    (await locationFor(ticket, barber).expect(200)).body.location,
+    { ...point, phone: customers[0].phone },
+  );
+  const regular = (await join(customers[1]).expect(201)).body.ticket;
+  const queue = (
+    await request(app)
+      .get(`/api/manage/shops/${salon.id}/barber-queue`)
+      .set(auth(barber))
+      .expect(200)
+  ).body.items;
+  assert.equal(queue[0].position, null);
+  assert.equal(queue[0].arriveNow, false);
+  assert.equal(queue[0].distanceKm.toFixed(2), "1.11");
+  assert.equal(queue[0].phone, undefined);
+  assert.equal(queue[1].position, 1);
+  await change(regular, barber, "ACCEPTED").expect(409);
+  await change(ticket, barber, "ACCEPTED").expect(200);
+  assert.equal((await Notification.findById(notice.id)).read, true);
+  assert.ok(
+    await Notification.exists({
+      recipientId: customers[0].id,
+      type: "HOME_VISIT_UPDATE",
+      bookingStatus: "ACCEPTED",
+    }),
+  );
+  await change(ticket, barber, "REJECTED").expect(409);
+  await change(ticket, barber, "ONGOING").expect(200);
+  assert.equal(
+    (await HomeVisitLocation.findById(ticket._id)).expiresAt,
+    undefined,
+  );
+  await change(regular, barber, "ONGOING").expect(409);
+  assert.deepEqual(
+    (await request(app).get(`/api/shops/${salon.id}/barber-queue`).expect(200))
+      .body,
+    { waiting: 1, serving: null, accepting: true },
+  );
+  await change(ticket, barber, "COMPLETED").expect(200);
+  await locationFor(ticket, barber).expect(404);
+  assert.equal(await HomeVisitLocation.countDocuments(), 0);
+  await change(regular, barber, "ONGOING").expect(200);
+});
+
+test("home visits validate precision, handle races, cancellation, rejection and expiry", async () => {
+  for (const data of [
+    {},
+    { ...point, lat: 91 },
+    { ...point, lng: -181 },
+    { ...point, accuracy: 101 },
+    { ...point, accuracy: -1 },
+    { ...point, phone: "fake" },
+  ])
+    await visit(customers[0], data).expect(400);
+  await visit(barber).expect(403);
+  await Shop.findByIdAndUpdate(salon.id, { barberQueueOpen: false });
+  await visit(customers[0]).expect(409);
+  await Shop.findByIdAndUpdate(salon.id, { barberQueueOpen: true });
+  const requests = await Promise.all([
+    visit(customers[0]),
+    visit(customers[0]),
+  ]);
+  assert.deepEqual(requests.map((r) => r.status).sort(), [201, 409]);
+  const ticket = requests.find((r) => r.status === 201).body.ticket;
+  await change(ticket, barber, "REJECTED").expect(200);
+  await locationFor(ticket, barber).expect(404);
+  assert.ok(
+    await Notification.exists({
+      recipientId: customers[0].id,
+      bookingStatus: "REJECTED",
+    }),
+  );
+  const next = (await visit(customers[0]).expect(201)).body.ticket;
+  await change(next, customers[1], "CANCELLED").expect(403);
+  await change(next, customers[0], "CANCELLED").expect(200);
+  assert.equal(await HomeVisitLocation.countDocuments(), 0);
+  const expired = (await visit(customers[0]).expect(201)).body.ticket;
+  await BarberTicket.findByIdAndUpdate(expired._id, {
+    expiresAt: new Date(Date.now() - 1000),
+  });
+  await locationFor(expired, barber).expect(404);
+  await change(expired, barber, "ACCEPTED").expect(409);
+  const mine = (
+    await request(app)
+      .get("/api/barber-bookings/my")
+      .set(auth(customers[0]))
+      .expect(200)
+  ).body.items;
+  assert.equal(mine[0].status, "EXPIRED");
+  await join(customers[0]).expect(201);
 });
 
 test("duplicate queue joins are rejected atomically", async () => {
