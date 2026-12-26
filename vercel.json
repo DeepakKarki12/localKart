@@ -9,8 +9,24 @@
       "destination": "/api/handler"
     },
     {
-      "source": "/(.*)",
+      "source": "/shop/:slug",
+      "destination": "/api/handler"
+    },
+    {
+      "source": "/sitemap.xml",
+      "destination": "/api/handler"
+    },
+    {
+      "source": "/:page(shops|barbers|classes|about|support|privacy|terms)",
+      "destination": "/seo/:page.html"
+    },
+    {
+      "source": "/",
       "destination": "/index.html"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/app.html"
     }
   ],
   "headers": [
@@ -35,5 +51,10 @@
         }
       ]
     }
-  ]
+  ],
+  "functions": {
+    "api/handler.js": {
+      "includeFiles": "server/seo-template.html"
+    }
+  }
 }

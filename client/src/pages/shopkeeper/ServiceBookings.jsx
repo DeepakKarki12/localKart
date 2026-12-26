@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { z } from "zod";
 import {
   CalendarDays,
+  House,
   Scissors,
   Users,
   Check,
@@ -19,6 +20,8 @@ import {
   Status,
 } from "../../components/MarketUI";
 import { Button } from "../../components/UI";
+import { HomeVisitActions } from "../../components/HomeVisitActions";
+import { useBarberQueue } from "../../hooks/useBarberQueue";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { useShop } from "./ShopPages";
 import { dateTime } from "../../utils/format";
@@ -304,11 +307,7 @@ function BarberManager({ shop }) {
   const { t } = useLanguage();
   const [historyPage, setHistoryPage] = useState(1);
   const action = useAction();
-  const query = useData(
-    ["manage-barber-queue", shop._id],
-    `/manage/shops/${shop._id}/barber-queue`,
-    poll,
-  );
+  const query = useBarberQueue(shop._id);
   const history = useData(
     ["barber-history", shop._id, historyPage],
     `/manage/shops/${shop._id}/barber-history?page=${historyPage}`,
@@ -319,6 +318,10 @@ function BarberManager({ shop }) {
   );
   const waiting =
     query.data?.items.filter((ticket) => ticket.status === "WAITING") || [];
+  const visits =
+    query.data?.items.filter(
+      (ticket) => ticket.status === "REQUESTED" || ticket.status === "ACCEPTED",
+    ) || [];
   return (
     <>
       <PageHeading
@@ -345,6 +348,31 @@ function BarberManager({ shop }) {
         )}
       </p>
       <QueryState query={query}>
+        {visits.length > 0 && (
+          <section>
+            <h2 className="booking-section-heading">
+              <House />
+              {t("Home visits")}{" "}
+              <span className="service-pill">{visits.length}</span>
+            </h2>
+            <p className="muted">
+              {t("Visits that haven’t started expire at midnight in India.")}
+            </p>
+            {visits.map((ticket) => (
+              <article className="panel home-visit-card" key={ticket._id}>
+                <div className="service-card-top">
+                  <h3>{ticket.customerName}</h3>
+                  <Status value={ticket.status} />
+                </div>
+                <small>
+                  {t("Home visit")} #{ticket.number} ·{" "}
+                  {dateTime(ticket.createdAt)}
+                </small>
+                <HomeVisitActions ticket={ticket} canStart={!ongoing} />
+              </article>
+            ))}
+          </section>
+        )}
         <div className="barber-workspace">
           <section className="panel ongoing-job">
             <span className="eyebrow">{t("Ongoing job")}</span>
@@ -355,8 +383,10 @@ function BarberManager({ shop }) {
                 </div>
                 <h2>{ongoing.customerName}</h2>
                 <p>
-                  {t("Ticket")} #{ongoing.number}
+                  {t(ongoing.homeVisit ? "Home visit" : "Ticket")} #
+                  {ongoing.number}
                 </p>
+                {ongoing.homeVisit && <HomeVisitActions ticket={ongoing} />}
                 <Button
                   busy={action.isPending}
                   onClick={() =>
@@ -406,7 +436,8 @@ function BarberManager({ shop }) {
             <div>
               <strong>{ticket.customerName}</strong>
               <p>
-                #{ticket.number} · {dateTime(ticket.createdAt)}
+                {ticket.homeVisit && t("Home visit")} #{ticket.number} ·{" "}
+                {dateTime(ticket.createdAt)}
               </p>
               {ticket.reason && <small>{ticket.reason}</small>}
             </div>

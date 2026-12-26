@@ -1,3 +1,4 @@
+import { notifyAdmins } from "../services/notifications.js";
 import { Router } from "express";
 import mongoose from "mongoose";
 import { z } from "zod";
@@ -39,7 +40,18 @@ export function accountRoutes(env) {
     const filter = { recipientId: req.user.id };
     if (req.query.read !== undefined)
       filter.read = z.enum(["true", "false"]).parse(req.query.read) === "true";
-    res.json(await paged(Notification, filter, req.query));
+    res.json(
+      await paged(Notification, filter, req.query, {
+        sort: { createdAt: -1, _id: -1 },
+      }),
+    );
+  });
+  router.patch("/notifications/read-all", async (req, res) => {
+    const result = await Notification.updateMany(
+      { recipientId: req.user.id, read: false },
+      { $set: { read: true } },
+    );
+    res.json({ updated: result.modifiedCount });
   });
   router.patch("/notifications/:id/read", async (req, res) => {
     const notification = await Notification.findOneAndUpdate(
@@ -55,13 +67,23 @@ export function accountRoutes(env) {
       .object({ shopId: id, message: z.string().trim().min(3).max(500) })
       .strict()
       .parse(req.body);
-    await publicShop(values.shopId);
-    res.status(201).json({
-      request: await ProductRequest.create({
-        ...values,
-        customerId: req.user.id,
-      }),
+    const shop = await publicShop(values.shopId);
+    const request = await mongoose.connection.transaction(async (session) => {
+      const [item] = await ProductRequest.create(
+        [{ ...values, customerId: req.user.id }],
+        { session },
+      );
+      await notifyAdmins(
+        {
+          type: "PRODUCT_REQUEST",
+          shopName: shop.name,
+          message: "New product request for " + shop.name + ".",
+        },
+        session,
+      );
+      return item;
     });
+    res.status(201).json({ request });
   });
   router.get(
     "/shops/:shopId/requests",
@@ -111,20 +133,19 @@ export function accountRoutes(env) {
             fail(400, "Choose an available, in-stock product from this store.");
           }
           await publicShop(shop._id);
+          const event = {
+            productId: product._id,
+            shopSlug: shop.slug,
+            productName: product.name,
+            shopName: shop.name,
+            type: "PRODUCT_AVAILABLE",
+            message: `Your requested item, ${product.name}, is now available at ${shop.name}.`,
+          };
           await Notification.create(
-            [
-              {
-                recipientId: item.customerId,
-                productId: product._id,
-                shopSlug: shop.slug,
-                productName: product.name,
-                shopName: shop.name,
-                type: "PRODUCT_AVAILABLE",
-                message: `Your requested item, ${product.name}, is now available at ${shop.name}.`,
-              },
-            ],
+            [{ ...event, recipientId: item.customerId }],
             { session },
           );
+          await notifyAdmins(event, session);
           item.availableProductId = product._id;
         } else {
           item.availableProductId = undefined;

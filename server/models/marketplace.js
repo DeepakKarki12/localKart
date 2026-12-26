@@ -220,6 +220,8 @@ export const Notification = mongoose.model(
   new Schema(
     {
       recipientId: ref("User", { required: true }),
+      shopId: ref("Shop"),
+      barberTicketId: ref("BarberTicket"),
       orderId: ref("Order"),
       productId: ref("Product"),
       shopSlug: String,

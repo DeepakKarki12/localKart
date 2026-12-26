@@ -1,3 +1,4 @@
+import { NotificationLink } from "../components/NotificationLink";
 import { useEffect, useLayoutEffect } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import {
@@ -23,6 +24,7 @@ import { SignInPrompt } from "../components/SignInPrompt";
 import { useData } from "../components/MarketUI";
 import { SnowControl, WinterTheme } from "../components/Snowfall";
 import { LanguageSelector } from "../components/LanguageSelector";
+import { NotificationSounds } from "../components/NotificationSound";
 
 const services = [
   ["/shops", "Stores", Store],
@@ -127,133 +129,140 @@ export function Layout() {
   const unread = useData(
     ["unread-notifications", user?.id],
     "/notifications?read=false&limit=1",
-    { enabled: !!user, refetchInterval: 15000 },
+    {
+      enabled: !!user,
+      refetchInterval: 15000,
+      refetchIntervalInBackground: true,
+    },
   );
   const unreadCount = unread.data?.total || 0;
   useLiveOrders();
   return (
     <WinterTheme active={theme === "winter"}>
-      <header className="site-header">
-        <div className="container nav">
+      <NotificationSounds unread={unread.data}>
+        <header className="site-header">
+          <div className="container nav">
+            <Brand />
+            {shopping && (
+              <div className="header-location">
+                <LocationPicker key={pathname} />
+              </div>
+            )}
+            {!user && !authPage && pathname !== "/apply" && (
+              <Link to="/apply" className="owner-link">
+                <Store size={17} />
+                {t("For shopkeepers")}
+              </Link>
+            )}
+            <nav aria-label={t("Main navigation")}>
+              {dashboard && !pathname.startsWith(dashboard) && (
+                <Link
+                  className="workspace-link"
+                  to={dashboard}
+                  aria-label={t("Dashboard")}
+                >
+                  <LayoutDashboard size={18} />
+                  <span>{t("Dashboard")}</span>
+                </Link>
+              )}
+              {theme === "winter" && <SnowControl />}
+              <LanguageSelector />
+              {user && (
+                <NotificationLink
+                  className="cart-nav"
+                  aria-label={
+                    unreadCount
+                      ? t("Notifications, {count} unread", {
+                          count: unreadCount,
+                        })
+                      : t("Notifications")
+                  }
+                >
+                  <Bell size={19} />
+                  {unreadCount > 0 && <span>{unreadCount}</span>}
+                </NotificationLink>
+              )}
+              {!authPage && (
+                <Link
+                  className="nav-account"
+                  to={user ? "/account" : "/login"}
+                  aria-label={t(user ? "My account" : "Sign in")}
+                >
+                  <UserRound size={18} />
+                  <span>{t(user ? "My account" : "Sign in")}</span>
+                </Link>
+              )}
+              {shopping && (
+                <Link
+                  to="/cart"
+                  className="button basket-link"
+                  aria-label={t("Basket with {count} products", {
+                    count: cart.items.length,
+                  })}
+                >
+                  <ShoppingBasket size={19} />
+                  {t("Basket")}
+                  {cart.items.length > 0 && <span>{cart.items.length}</span>}
+                </Link>
+              )}
+            </nav>
+          </div>
+          {shopping && <CustomerNavigation signedIn={!!user} />}
+        </header>
+        <main>
+          <Outlet />
+        </main>
+        <SignInPrompt />
+        <footer className="container footer">
           <Brand />
-          {shopping && (
-            <div className="header-location">
-              <LocationPicker key={pathname} />
-            </div>
-          )}
-          {!user && !authPage && pathname !== "/apply" && (
-            <Link to="/apply" className="owner-link">
-              <Store size={17} />
-              {t("For shopkeepers")}
+          <div className="footer-links">
+            {["About", "Support", "Privacy", "Terms"].map((name) => (
+              <Link key={name} to={"/" + name.toLowerCase()}>
+                {t(name)}
+              </Link>
+            ))}
+          </div>
+          {!dashboard && pathname !== "/apply" && !authPage && (
+            <Link className="footer-owner" to="/apply">
+              {t("Bring your shop online")} <ArrowUpRight size={15} />
             </Link>
           )}
-          <nav aria-label={t("Main navigation")}>
-            {dashboard && !pathname.startsWith(dashboard) && (
-              <Link
-                className="workspace-link"
-                to={dashboard}
-                aria-label={t("Dashboard")}
-              >
-                <LayoutDashboard size={18} />
-                <span>{t("Dashboard")}</span>
-              </Link>
-            )}
-            {theme === "winter" && <SnowControl />}
-            <LanguageSelector />
-            {user && (
-              <Link
-                to="/notifications"
-                className="cart-nav"
-                aria-label={
-                  unreadCount
-                    ? t("Notifications, {count} unread", { count: unreadCount })
-                    : t("Notifications")
-                }
-              >
-                <Bell size={19} />
-                {unreadCount > 0 && <span>{unreadCount}</span>}
-              </Link>
-            )}
-            {!authPage && (
-              <Link
-                className="nav-account"
-                to={user ? "/account" : "/login"}
-                aria-label={t(user ? "My account" : "Sign in")}
-              >
-                <UserRound size={18} />
-                <span>{t(user ? "My account" : "Sign in")}</span>
-              </Link>
-            )}
-            {shopping && (
-              <Link
-                to="/cart"
-                className="button basket-link"
-                aria-label={t("Basket with {count} products", {
-                  count: cart.items.length,
-                })}
-              >
-                <ShoppingBasket size={19} />
-                {t("Basket")}
-                {cart.items.length > 0 && <span>{cart.items.length}</span>}
-              </Link>
+        </footer>
+        {shopping && (
+          <nav className="mobile-nav" aria-label={t("Shopping navigation")}>
+            <NavLink to="/">
+              <House size={20} />
+              {t("Home")}
+            </NavLink>
+            <NavLink to="/search">
+              <Search size={20} />
+              {t("Search")}
+            </NavLink>
+            <NavLink to="/cart">
+              <ShoppingBasket size={20} />
+              {t("Basket")}
+              {cart.items.length > 0 && <strong>{cart.items.length}</strong>}
+            </NavLink>
+            {user ? (
+              <>
+                <NavLink to="/orders">
+                  <ClipboardList size={20} />
+                  {t("Orders")}
+                </NavLink>
+                <NavLink to="/bookings">
+                  <CalendarDays size={20} />
+                  {t("Bookings")}
+                </NavLink>
+              </>
+            ) : (
+              <NavLink to="/login">
+                <UserRound size={20} />
+                {t("Sign in")}
+              </NavLink>
             )}
           </nav>
-        </div>
-        {shopping && <CustomerNavigation signedIn={!!user} />}
-      </header>
-      <main>
-        <Outlet />
-      </main>
-      <SignInPrompt />
-      <footer className="container footer">
-        <Brand />
-        <div className="footer-links">
-          {["About", "Support", "Privacy", "Terms"].map((name) => (
-            <Link key={name} to={"/" + name.toLowerCase()}>
-              {t(name)}
-            </Link>
-          ))}
-        </div>
-        {!dashboard && pathname !== "/apply" && !authPage && (
-          <Link className="footer-owner" to="/apply">
-            {t("Bring your shop online")} <ArrowUpRight size={15} />
-          </Link>
         )}
-      </footer>
-      {shopping && (
-        <nav className="mobile-nav" aria-label={t("Shopping navigation")}>
-          <NavLink to="/">
-            <House size={20} />
-            {t("Home")}
-          </NavLink>
-          <NavLink to="/search">
-            <Search size={20} />
-            {t("Search")}
-          </NavLink>
-          <NavLink to="/cart">
-            <ShoppingBasket size={20} />
-            {t("Basket")}
-            {cart.items.length > 0 && <strong>{cart.items.length}</strong>}
-          </NavLink>
-          {user ? (
-            <>
-              <NavLink to="/orders">
-                <ClipboardList size={20} />
-                {t("Orders")}
-              </NavLink>
-              <NavLink to="/bookings">
-                <CalendarDays size={20} />
-                {t("Bookings")}
-              </NavLink>
-            </>
-          ) : (
-            <NavLink to="/login">
-              <UserRound size={20} />
-              {t("Sign in")}
-            </NavLink>
-          )}
-        </nav>
-      )}
+      </NotificationSounds>
     </WinterTheme>
   );
 }

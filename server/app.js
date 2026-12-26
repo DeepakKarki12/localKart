@@ -8,6 +8,8 @@ import { fileURLToPath } from "node:url";
 import { authRoutes } from "./routes/auth.js";
 import { authenticate, requireRole } from "./middleware/auth.js";
 import { shopsRoutes } from "./routes/shops.js";
+import { registerSeoRoutes } from "./routes/seo.js";
+import { pages } from "../shared/seo.js";
 import { ordersRoutes } from "./routes/orders.js";
 import { adminRoutes, analyticsRoutes } from "./routes/admin.js";
 import { accountRoutes } from "./routes/account.js";
@@ -108,6 +110,7 @@ export function createApp(env, { storage = createStorage(env) } = {}) {
   app.use("/api", (req, res) =>
     res.status(404).json({ message: "Resource not found." }),
   );
+  if (env.SERVE_CLIENT || process.env.VERCEL) registerSeoRoutes(app);
   if (env.SERVE_CLIENT) {
     const directory = fileURLToPath(
       new URL("../client/dist/", import.meta.url),
@@ -127,7 +130,9 @@ export function createApp(env, { storage = createStorage(env) } = {}) {
     );
     app.get("/{*path}", (req, res) => {
       res.set("Cache-Control", "no-cache");
-      res.sendFile("index.html", { root: directory });
+      const path = req.path.replace(/\/+$/, "") || "/";
+      const file = path === "/" ? "index.html" : pages.has(path) ? "seo" + path + ".html" : "app.html";
+      res.sendFile(file, { root: directory });
     });
   }
   app.use((req, res) =>

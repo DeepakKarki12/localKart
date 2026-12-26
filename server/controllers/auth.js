@@ -1,3 +1,4 @@
+import { matchesPasswordRule, passwordHint } from "../../shared/password.js";
 import crypto from "node:crypto";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
@@ -84,16 +85,8 @@ export function authController(env) {
         return res
           .status(400)
           .json({ message: "Current password is incorrect." });
-      const pin = /^\d{4}$/.test(newPassword);
-      if (newPassword.trim().length < 12 && (user.role === "admin" || !pin))
-        return res
-          .status(400)
-          .json({
-            message:
-              user.role === "admin"
-                ? "Use at least 12 characters."
-                : "Use 4 digits or at least 12 characters.",
-          });
+      if (!matchesPasswordRule(newPassword))
+        return res.status(400).json({ message: passwordHint });
       if (await bcrypt.compare(newPassword, user.passwordHash))
         return res
           .status(400)

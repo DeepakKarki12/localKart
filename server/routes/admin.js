@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 import { z } from "zod";
 import {
   Shop,
+  Notification,
   Product,
   Order,
   AuditLog,
@@ -66,6 +67,11 @@ export function adminRoutes(env) {
       configuredSubscriptions: subscriptions[0]?.configuredAmount || 0,
     });
   });
+  router.get("/pending-approvals", async (req, res) => {
+    res.json({
+      total: await Shop.countDocuments({ approvalStatus: "PENDING_APPROVAL" }),
+    });
+  });
   router.get("/shops", async (req, res) => {
     const filter = {};
     if (req.query.status) filter.approvalStatus = String(req.query.status);
@@ -109,8 +115,14 @@ export function adminRoutes(env) {
       shop.rejectionReason =
         values.status === "REJECTED" ? values.notes : undefined;
       await shop.save({ session });
+      await Notification.updateMany(
+        { type: "SHOP_APPLICATION", shopId: shop._id, read: false },
+        { $set: { read: true } },
+        { session },
+      );
       await audit(req.user, `SHOP_${values.status}`, shop, values, session);
     });
+    req.app.get("io")?.to("admins").emit("approvals:changed");
     res.json({ shop });
   });
   router.patch("/shops/:id/delivery", async (req, res) => {

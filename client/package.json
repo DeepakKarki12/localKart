@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host localhost",
-    "build": "vite build",
+    "build": "vite build && node ../scripts/build-seo.mjs",
     "preview": "vite preview",
     "test:e2e": "playwright test"
   },

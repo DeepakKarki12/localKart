@@ -1,3 +1,4 @@
+import { NotificationLink } from "../components/NotificationLink";
 import { T } from "../i18n/LanguageContext";
 import { useLanguage } from "../i18n/LanguageContext";
 import { NavLink, Outlet, Link } from "react-router-dom";
@@ -23,6 +24,14 @@ import {
 import { useData, QueryState, Status } from "../components/MarketUI";
 import { ImageUpload } from "../components/ImageUpload";
 import { useAuth } from "../context/AuthContext";
+import { useBarberQueue } from "../hooks/useBarberQueue";
+import { AlertOnArrival } from "../components/NotificationSound";
+const countLabels = {
+  shops: "{count} pending approvals",
+  orders: "{count} pending orders",
+  requests: "{count} unresolved product requests",
+  bookings: "{count} home visit requests",
+};
 export function DashboardLayout({ admin = false }) {
   const { t } = useLanguage();
   const { user } = useAuth();
@@ -47,14 +56,36 @@ export function DashboardLayout({ admin = false }) {
   const productRequests = useData(
     ["sidebar-product-requests", shopId],
     `/shops/${shopId}/requests?resolved=false&limit=1`,
-    { enabled: countsEnabled && retail, refetchInterval: 15000 },
+    {
+      enabled: countsEnabled && retail,
+      refetchInterval: 15000,
+      refetchIntervalInBackground: true,
+    },
   );
-  const counts = countsEnabled
-    ? {
-        orders: pendingOrders.data?.total || 0,
-        requests: productRequests.data?.total || 0,
-      }
-    : {};
+  const approvals = useData("pending-approvals", "/admin/pending-approvals", {
+    enabled: admin,
+    refetchInterval: 15000,
+  });
+  const barberQueue = useBarberQueue(
+    countsEnabled && shop.data.shop.businessType === "BARBER" ? shopId : null,
+    15000,
+  );
+  const counts = admin
+    ? { shops: approvals.data?.total || 0 }
+    : countsEnabled
+      ? {
+          orders: pendingOrders.data?.total || 0,
+          requests: productRequests.data?.total || 0,
+          bookings:
+            barberQueue.data?.items.filter(
+              (ticket) => ticket.status === "REQUESTED",
+            ).length || 0,
+        }
+      : {};
+  const menuCount = Object.values(counts).reduce(
+    (total, count) => total + count,
+    0,
+  );
   const links = admin
     ? [
         ["", "Overview", LayoutDashboard],
@@ -94,6 +125,9 @@ export function DashboardLayout({ admin = false }) {
   const prefix = admin ? "/admin" : "/shopkeeper";
   return (
     <div className="dashboard">
+      {countsEnabled && retail && (
+        <AlertOnArrival data={productRequests.data} source="product-requests" />
+      )}
       <aside className="dashboard-sidebar">
         <div>
           <button
@@ -105,6 +139,11 @@ export function DashboardLayout({ admin = false }) {
           >
             {menuOpen ? <X size={18} /> : <Menu size={18} />}
             {t(menuOpen ? "Close" : "Menu")}
+            {!menuOpen && menuCount > 0 && (
+              <span className="sidebar-count" aria-hidden="true">
+                {menuCount}
+              </span>
+            )}
           </button>
           <small>
             <Store size={16} />
@@ -134,7 +173,7 @@ export function DashboardLayout({ admin = false }) {
               {counts[path] > 0 && (
                 <span
                   className="sidebar-count"
-                  aria-label={`${counts[path]} ${path === "orders" ? "pending orders" : "unresolved product requests"}`}
+                  aria-label={t(countLabels[path], { count: counts[path] })}
                 >
                   {counts[path]}
                 </span>
@@ -145,10 +184,10 @@ export function DashboardLayout({ admin = false }) {
             <KeyRound size={18} />
             <T>{"Change password"}</T>
           </Link>
-          <Link to="/notifications">
+          <NotificationLink>
             <Bell size={18} />
             <T>{"Notifications"}</T>
-          </Link>
+          </NotificationLink>
           <Link to="/shops">
             <Store size={18} />
             <T>{"Customer website"}</T>

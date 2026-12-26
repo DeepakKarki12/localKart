@@ -1,5 +1,11 @@
 // Keys are the original interface text. User-entered content is never translated.
 export default {
+  "New order {number} received.": "नया ऑर्डर {number} आया है।",
+  "{shop} marked {product} as available.":
+    "{shop} ने {product} को उपलब्ध बताया है।",
+  "New product request for {shop}.": "{shop} के लिए उत्पाद का नया अनुरोध आया है।",
+  "New home visit request for {shop}.":
+    "{shop} के लिए होम विज़िट का नया अनुरोध आया है।",
   "Main navigation": "मुख्य मेनू",
   "Dashboard navigation": "डैशबोर्ड मेनू",
   Menu: "मेनू",
@@ -35,7 +41,6 @@ export default {
   "Confirm new password": "नया पासवर्ड दोबारा डालें",
   "Current password is incorrect.": "मौजूदा पासवर्ड गलत है।",
   "Use 4 digits or at least 12 characters.": "4 अंक या कम से कम 12 अक्षर डालें।",
-  "Use at least 12 characters.": "कम से कम 12 अक्षर डालें।",
   "Choose a different password.": "मौजूदा पासवर्ड से अलग पासवर्ड चुनें।",
   "Password must fit within 72 bytes.": "पासवर्ड 72 बाइट से बड़ा नहीं हो सकता।",
   "Passwords do not match.": "दोनों पासवर्ड मेल नहीं खाते।",
@@ -434,6 +439,66 @@ export default {
     "ऑर्डर की स्थिति और माँगे गए सामान की उपलब्धता की सूचनाएँ यहाँ सहेजी जाती हैं और नियमित रूप से जाँची जाती हैं।",
   "View item": "सामान देखें",
   "Mark read": "पढ़ा हुआ चिह्नित करें",
+  "Mark all as read": "सभी को पढ़ा हुआ चिह्नित करें",
+  "Notification sound": "सूचना की आवाज़",
+  "Sound on": "आवाज़ चालू है",
+  "Sound off": "आवाज़ बंद है",
+  "Order progress": "ऑर्डर की प्रगति",
+  "Step {step} of {total}": "{total} में से चरण {step}",
+  "Stores & approvals": "दुकानें और मंज़ूरी",
+  "Pending approvals": "लंबित मंज़ूरियाँ",
+  "Review store": "दुकान की जाँच करें",
+  "{count} pending approvals": "{count} मंज़ूरियाँ लंबित हैं",
+  "{count} pending orders": "{count} लंबित ऑर्डर",
+  "{count} unresolved product requests": "सामान के {count} लंबित अनुरोध",
+  "{count} home visit requests": "घर आने के {count} अनुरोध",
+  "{shop} submitted a store application.": "{shop} ने दुकान के लिए आवेदन भेजा है।",
+  "Remove product": "उत्पाद हटाएँ",
+  "Remove {name}?": "क्या {name} हटाएँ?",
+  "Confirm removal": "हटाने की पुष्टि करें",
+  "This permanently removes the listing and its custom photo. Past orders stay in your records. To hide it temporarily, choose Archive instead.":
+    "यह उत्पाद और इसकी अपनी फ़ोटो हमेशा के लिए हट जाएँगे। पुराने ऑर्डर सुरक्षित रहेंगे। कुछ समय के लिए छिपाने के लिए आर्काइव चुनें।",
+  "This product has open orders. Archive it until those orders are closed.":
+    "इस उत्पाद के ऑर्डर अभी खुले हैं। उनके पूरा होने तक इसे आर्काइव करें।",
+  "Home visit": "घर पर सेवा",
+  "Home visits": "घर पर सेवा",
+  "Request for home visit": "घर पर सेवा का अनुरोध करें",
+  "Request from the address where you want service. Only after you confirm will this barber receive your precise location, name and phone number.":
+    "जहाँ सेवा चाहिए वहीं से अनुरोध करें। पुष्टि करने पर ही इस नाई को आपका सटीक स्थान, नाम और फ़ोन नंबर मिलेगा।",
+  "Precise location is unavailable. Open this site over HTTPS on a device with location enabled.":
+    "सटीक स्थान उपलब्ध नहीं है। डिवाइस में लोकेशन चालू करें और साइट HTTPS पर खोलें।",
+  "Location is too approximate. Turn on precise location and try again near a window or outdoors.":
+    "स्थान पर्याप्त सटीक नहीं है। सटीक लोकेशन चालू करें और खिड़की के पास या बाहर फिर कोशिश करें।",
+  "Allow precise location in your browser and device settings, then try again.":
+    "ब्राउज़र और डिवाइस की सेटिंग में सटीक लोकेशन की अनुमति देकर फिर कोशिश करें।",
+  "Could not get your location. Check your GPS and try again.":
+    "आपका स्थान नहीं मिल सका। GPS जाँचकर फिर कोशिश करें।",
+  "Finding your precise location…": "आपका सटीक स्थान खोज रहे हैं…",
+  "Confirm to share these details with this barber for today’s visit. The barber must accept your request.":
+    "आज की सेवा के लिए इस नाई के साथ ये जानकारी साझा करने की पुष्टि करें। नाई की स्वीकृति ज़रूरी है।",
+  "GPS accuracy within {metres} m": "GPS की सटीकता {metres} मीटर तक",
+  "Refresh location": "स्थान फिर से लें",
+  Confirm: "पुष्टि करें",
+  Accept: "स्वीकार करें",
+  Reject: "अस्वीकार करें",
+  REQUESTED: "अनुरोध भेजा गया",
+  "View location": "स्थान देखें",
+  "Start home visit": "घर पर सेवा शुरू करें",
+  "Open in Google Maps": "Google Maps में खोलें",
+  "Set your shop location to see the distance":
+    "दूरी देखने के लिए दुकान का स्थान दर्ज करें",
+  "Save your location while at the shop to see how far away home visits are.":
+    "घर पर सेवा के लिए दूरी देखने हेतु दुकान पर रहते हुए अपना स्थान सहेजें।",
+  "About {distance} from the shop in a straight line":
+    "दुकान से सीधी दूरी लगभग {distance}",
+  "Waiting for the barber to accept your home visit. No need to visit the shop.":
+    "घर पर सेवा के लिए नाई की स्वीकृति का इंतज़ार है। दुकान जाने की ज़रूरत नहीं है।",
+  "Home visit accepted. Keep your phone nearby so the barber can reach you.":
+    "घर पर सेवा का अनुरोध स्वीकार हुआ। फ़ोन पास रखें ताकि नाई आपसे संपर्क कर सकें।",
+  "Visits that haven’t started expire at midnight in India.":
+    "जो सेवाएँ शुरू नहीं हुई हैं, उनकी बुकिंग भारतीय समय के अनुसार आधी रात को समाप्त हो जाएगी।",
+  "Home visit request from {name}.": "{name} ने घर पर सेवा का अनुरोध किया है।",
+  "Home visit with {shop} · {status}": "{shop} से घर पर सेवा · {status}",
   "Stay in the loop": "हर जानकारी पाते रहें",
   "Profile & saved addresses": "प्रोफ़ाइल और सहेजे गए पते",
   "Saved addresses": "सहेजे गए पते",

@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   CalendarDays,
   Clock3,
-  Users,
+  House,
+  LocateFixed,
   Scissors,
   Video,
   AlertTriangle,
@@ -16,9 +17,12 @@ import {
   Pagination,
   Status,
 } from "../../components/MarketUI";
-import { Button } from "../../components/UI";
+import { Button, Notice } from "../../components/UI";
+import { Dialog } from "../../components/Dialog";
+import { errorMessage } from "../../services/api";
+import { maxVisitAccuracyMetres } from "../../../../shared/location.js";
 import { useAuth } from "../../context/AuthContext";
-import { useLanguage, T } from "../../i18n/LanguageContext";
+import { useLanguage } from "../../i18n/LanguageContext";
 import { dateTime } from "../../utils/format";
 
 const polling = { refetchInterval: 5000 };
@@ -142,6 +146,143 @@ export function ClassCard({ item }) {
   );
 }
 
+function HomeVisitRequest({ shop, disabled }) {
+  const { t } = useLanguage();
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const action = useAction();
+  const [open, setOpen] = useState(false);
+  const [point, setPoint] = useState(null);
+  const [error, setError] = useState("");
+  const attempt = useRef(0);
+  function close() {
+    if (action.isPending) return;
+    attempt.current++;
+    setOpen(false);
+    setPoint(null);
+    action.reset();
+  }
+  function locate() {
+    const current = ++attempt.current;
+    setOpen(true);
+    setError("");
+    setPoint(null);
+    action.reset();
+    if (!navigator.geolocation) {
+      setError(
+        "Precise location is unavailable. Open this site over HTTPS on a device with location enabled.",
+      );
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        if (attempt.current !== current) return;
+        const { latitude: lat, longitude: lng, accuracy } = coords;
+        if (
+          ![lat, lng, accuracy].every(Number.isFinite) ||
+          accuracy > maxVisitAccuracyMetres
+        ) {
+          setError(
+            "Location is too approximate. Turn on precise location and try again near a window or outdoors.",
+          );
+          return;
+        }
+        setPoint({ lat, lng, accuracy });
+      },
+      (failure) => {
+        if (attempt.current !== current) return;
+        setError(
+          failure.code === 1
+            ? "Allow precise location in your browser and device settings, then try again."
+            : "Could not get your location. Check your GPS and try again.",
+        );
+      },
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 },
+    );
+  }
+  return (
+    <div className="home-visit-request">
+      <h3>
+        <House size={20} />
+        {t("Home visit")}
+      </h3>
+      <p>
+        {t(
+          "Request from the address where you want service. Only after you confirm will this barber receive your precise location, name and phone number.",
+        )}
+      </p>
+      <Button className="secondary" disabled={disabled} onClick={locate}>
+        <LocateFixed size={18} />
+        {t("Request for home visit")}
+      </Button>
+      {open && (
+        <Dialog label={t("Request for home visit")} onClose={close}>
+          <span className="eyebrow">{t("Home visit")}</span>
+          <h2>{shop.name}</h2>
+          {!error && !point && (
+            <p role="status">{t("Finding your precise location…")}</p>
+          )}
+          {error && <Notice>{t(error)}</Notice>}
+          {point && (
+            <>
+              <p>
+                {t(
+                  "Confirm to share these details with this barber for today’s visit. The barber must accept your request.",
+                )}
+              </p>
+              <div className="visit-details">
+                <strong>
+                  {user.name} · {user.phone}
+                </strong>
+                <span>
+                  {point.lat.toFixed(6)}, {point.lng.toFixed(6)}
+                </span>
+                <span>
+                  {t("GPS accuracy within {metres} m", {
+                    metres: Math.ceil(point.accuracy),
+                  })}
+                </span>
+              </div>
+            </>
+          )}
+          {disabled && (
+            <Notice>{t("Bookings are paused or the store is closed.")}</Notice>
+          )}
+          {action.error && <Notice>{t(errorMessage(action.error))}</Notice>}
+          <Button
+            className="secondary"
+            disabled={action.isPending}
+            onClick={close}
+          >
+            {t("Cancel")}
+          </Button>
+          {(point || error) && (
+            <Button
+              className="secondary"
+              disabled={action.isPending}
+              onClick={locate}
+            >
+              {t(point ? "Refresh location" : "Try again")}
+            </Button>
+          )}
+          <Button
+            busy={action.isPending}
+            disabled={disabled || !point}
+            onClick={() =>
+              action.mutate(
+                { url: `/shops/${shop._id}/home-visits`, data: point },
+                { onSuccess: () => navigate("/bookings") },
+              )
+            }
+          >
+            {t("Confirm")}
+          </Button>
+        </Dialog>
+      )}
+    </div>
+  );
+}
+
 export function ServiceStore({ shop }) {
   const navigate = useNavigate();
   const { t } = useLanguage();
@@ -230,18 +371,24 @@ export function ServiceStore({ shop }) {
                 {t("Sign in to book")}
               </Link>
             ) : user.role === "customer" ? (
-              <Button
-                busy={action.isPending}
-                disabled={!query.data?.accepting}
-                onClick={() =>
-                  action.mutate(
-                    { url: `/shops/${shop._id}/barber-queue/join` },
-                    { onSuccess: () => navigate("/bookings") },
-                  )
-                }
-              >
-                {t("Join the queue")}
-              </Button>
+              <>
+                <Button
+                  busy={action.isPending}
+                  disabled={!query.data?.accepting}
+                  onClick={() =>
+                    action.mutate(
+                      { url: `/shops/${shop._id}/barber-queue/join` },
+                      { onSuccess: () => navigate("/bookings") },
+                    )
+                  }
+                >
+                  {t("Join the queue")}
+                </Button>
+                <HomeVisitRequest
+                  shop={shop}
+                  disabled={!query.data?.accepting || action.isPending}
+                />
+              </>
             ) : (
               <p>{t("Use a customer account to book.")}</p>
             )}
@@ -297,8 +444,22 @@ export function MyBookings() {
                 <Status value={ticket.status} />
               </div>
               <span>
-                {t("Ticket")} #{ticket.number}
+                {t(ticket.homeVisit ? "Home visit" : "Ticket")} #{ticket.number}
               </span>
+              {ticket.status === "REQUESTED" && (
+                <p className="notice">
+                  {t(
+                    "Waiting for the barber to accept your home visit. No need to visit the shop.",
+                  )}
+                </p>
+              )}
+              {ticket.status === "ACCEPTED" && (
+                <p className="notice">
+                  {t(
+                    "Home visit accepted. Keep your phone nearby so the barber can reach you.",
+                  )}
+                </p>
+              )}
               {ticket.status === "WAITING" && (
                 <>
                   <div className="queue-position">
@@ -325,6 +486,17 @@ export function MyBookings() {
                       "Queue positions update automatically. The barber may reject your appointment if you are absent when called.",
                     )}
                   </p>
+                </>
+              )}
+              {["WAITING", "REQUESTED", "ACCEPTED"].includes(ticket.status) && (
+                <>
+                  {ticket.homeVisit && (
+                    <small>
+                      {t(
+                        "Visits that haven’t started expire at midnight in India.",
+                      )}
+                    </small>
+                  )}
                   <Button
                     className="secondary"
                     busy={action.isPending}
@@ -348,9 +520,11 @@ export function MyBookings() {
                   {t("Reason")}: {ticket.reason}
                 </p>
               )}
-              <p className="muted">
-                {ticket.shopId?.address}, {ticket.shopId?.city}
-              </p>
+              {!ticket.homeVisit && (
+                <p className="muted">
+                  {ticket.shopId?.address}, {ticket.shopId?.city}
+                </p>
+              )}
               {ticket.shopId?.slug && (
                 <Link className="text-link" to={`/shop/${ticket.shopId.slug}`}>
                   {t("View business")}

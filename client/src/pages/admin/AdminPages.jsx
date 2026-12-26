@@ -43,7 +43,16 @@ export function AdminOverview() {
                 ["Completed merchandise value", money(query.data.gmv)],
                 ["Earned platform fees", money(query.data.platformRevenue)],
               ].map(([name, value]) => (
-                <Metric key={name} name={name} value={value} />
+                <Metric
+                  key={name}
+                  name={name}
+                  value={value}
+                  tone={
+                    name === "Pending approvals" && value > 0
+                      ? "danger"
+                      : undefined
+                  }
+                />
               ))}
             </div>
             <div className="panel">
@@ -75,6 +84,7 @@ export function AdminShops() {
   const query = useData(
     ["admin-shops", status, search, page],
     `/admin/shops?${new URLSearchParams({ page, search, ...(status ? { status } : {}) })}`,
+    { refetchInterval: 15000 },
   );
   return (
     <>

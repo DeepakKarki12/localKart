@@ -81,10 +81,17 @@ export function Info({ page }) {
           </p>
           <p>
             Passwords are hashed. Session tokens use HTTP-only cookies. Optional
-            device location is stored locally in your browser to calculate
-            approximate distances. Product and store images are delivered by
-            Cloudinary; image files are not stored in MongoDB. The browser
-            stores your cart and selected neighborhood locally.
+            location for browsing stays in your browser to calculate approximate
+            distances. If you confirm a barber home visit, your name, phone
+            number and precise location are shared with that barber. Your
+            location is available only during the active request or visit. The
+            app removes the pin when the visit is cancelled, rejected or
+            completed. Unstarted visits expire at midnight in India.
+          </p>
+          <p>
+            Product and store images are delivered by Cloudinary; image files
+            are not stored in MongoDB. The browser stores your cart and selected
+            neighborhood locally.
           </p>
           <p>
             Contact platform support for account or data questions. The

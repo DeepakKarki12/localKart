@@ -56,11 +56,14 @@ export const BarberTicket = mongoose.model(
       shopId: ref("Shop"),
       customerId: ref("User"),
       customerName: String,
+      homeVisit: { type: Boolean, default: false },
       number: { type: Number, required: true },
       expiresAt: { type: Date, required: true },
       status: {
         type: String,
         enum: [
+          "REQUESTED",
+          "ACCEPTED",
           "WAITING",
           "ONGOING",
           "COMPLETED",
@@ -87,4 +90,18 @@ export const BarberTicket = mongoose.model(
       { unique: true, partialFilterExpression: { status: "ONGOING" } },
     )
     .index({ customerId: 1, createdAt: -1 }),
+);
+
+// Keep precise coordinates out of tickets, history and notification payloads.
+// MongoDB expires unstarted visits even if nobody opens the queue again.
+export const HomeVisitLocation = mongoose.model(
+  "HomeVisitLocation",
+  new Schema({
+    _id: ref("BarberTicket"),
+    lat: { type: Number, required: true },
+    lng: { type: Number, required: true },
+    accuracy: { type: Number, required: true },
+    phone: { type: String, required: true },
+    expiresAt: { type: Date, expires: 0 },
+  }),
 );

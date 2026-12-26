@@ -4,7 +4,7 @@
 
 Winter is the default theme. Administrators can switch to Classic under **Platform settings → Site theme**. The snowflake control pauses or resumes snowfall for that browser. Guests keep their language on the device, and signed-in users can save English or Hindi to their account.
 
-**My account → Change password** verifies the current password and signs out other devices. Customers and shopkeepers can use a four-digit PIN or a password with at least 12 characters. Administrators must choose at least 12 characters when changing their password. Email OTP is not configured.
+**My account → Change password** verifies the current password and signs out other devices. Customers, shopkeepers and administrators can use a four-digit PIN or a password with at least 12 characters. Email OTP is not configured.
 
 **Your Neighborhood. Your Stores. Online.**
 
@@ -67,7 +67,7 @@ See [image architecture and safe cleanup](docs/IMAGES.md), including quotas, rep
 | ------------------------------------------------------- | -------------------------------------------------- | -------------------------------------------------- |
 | Register/login/restore session                          | Apply and view approval status                     | Approve, reject, suspend and reactivate stores     |
 | City/neighborhood/PIN selection; optional GPS distances | Manage categories and ordering                     | Record verification notes and audit history        |
-| Approved store browsing and product search              | Add/edit/archive products, stock and availability  | Manage any store's products/categories/settings    |
+| Approved store browsing and product search              | Add, edit, archive or remove products              | Manage any store's products/categories/settings    |
 | Storefront/product details and share links              | Own product photo or shared catalog image          | Create reusable branded product/photo catalog      |
 | Single-store persistent cart                            | Opening hours, closure, contact and prep estimates | Configure delivery fees, minimum, windows and PINs |
 | Server-priced pickup/delivery checkout                  | Incoming orders with valid status actions          | Filter all orders, inspect and audit corrections   |
@@ -142,6 +142,24 @@ API families use `/api`:
 - Admin: dashboard, shops/approval/delivery, orders/dispute, products, users/status, audit, security, subscriptions and settings.
 
 List responses use `{items,total,page,pages}` with bounded `page` and `limit` (maximum 100). A product submission cannot change its store ID; a category must belong to that same store. Category deletion is an archive and is blocked while active products reference it. Archived products retain their photo for reactivation; remove the photo explicitly to reclaim it.
+
+### Approvals, notifications and product removal
+
+The admin dashboard counts pending stores through `GET /api/admin/pending-approvals`. Each new application also creates an inbox notification for active administrators. Reading a notification leaves the pending count unchanged. Recording a decision clears the corresponding unread alerts for all administrators.
+
+`PATCH /api/notifications/read-all` marks all unread notifications for the signed-in user, including items beyond the first page.
+
+New inbox alerts play a short sound for customers, shopkeepers and admins. The shopkeeper dashboard also listens for new product requests. Tap or press a key in the open site to allow audio. **Notifications → Sound on / Sound off** saves the choice for that account in this browser. Existing unread items stay quiet when the page loads. Several new items arriving in one refresh produce a single ping.
+
+Use **Archive** to hide a listing temporarily. **Remove product** calls `DELETE /api/products/:id/permanent` after confirmation. Finish or cancel open orders for the item first. Removal preserves historical order snapshots and queues the custom photo for cleanup. Shared catalog images remain available.
+
+### Barber home visits
+
+While a barber is taking bookings, a signed-in customer can choose **Request for home visit** on the barber’s storefront. Use HTTPS or localhost for browser location permission. The customer reviews a fresh location with a reported accuracy of 100 metres or better before confirming. Only confirmation submits the coordinates to `POST /api/shops/:shopId/home-visits`.
+
+The barber can accept or reject the request in **Notifications** or **Live barber queue**. To display approximate straight-line distance, save the shop’s location under **Store settings** while at the shop. **View location** fetches the phone number and precise coordinates from `GET /api/barber-bookings/:id/location` for the owning barber during an active visit. Opening Google Maps sends the pin to Google.
+
+Customers track decisions in **My bookings** and can cancel before service starts. Home visits do not take a position in the in-store queue. A barber may accept a visit while busy and start it once the current job is complete. Unstarted bookings expire at midnight in India. Precise locations are stored separately with a MongoDB TTL index for unstarted visits. Starting a visit clears the expiry. Completion, rejection and cancellation delete the location.
 
 ## Security and sessions
 
