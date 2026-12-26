@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 const activeDialogs = [];
 let originalOverflow;
-export function Dialog({ label, onClose, children }) {
+export function Dialog({ label, onClose, children, dropdown = false }) {
   const ref = useRef(null);
   const close = useRef(onClose);
   close.current = onClose;
@@ -52,11 +52,14 @@ export function Dialog({ label, onClose, children }) {
     };
   }, []);
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <div
+      className={dropdown ? "modal-backdrop inbox-backdrop" : "modal-backdrop"}
+      onClick={onClose}
+    >
       <section
         ref={ref}
         tabIndex={-1}
-        className="product-modal"
+        className={dropdown ? "inbox-dropdown" : "product-modal"}
         role="dialog"
         aria-modal="true"
         aria-label={label}

@@ -19,6 +19,9 @@ for (const [role, path] of [
     const item = (id) => ({
       _id: String(id),
       message: "New alert",
+      ...(role === "admin"
+        ? { type: "NEW_ORDER", orderNumber: "A123", orderId: "123" }
+        : {}),
       createdAt: new Date(1730000000000 + id * 1000).toISOString(),
     });
     const inbox = [item(1)];
@@ -67,6 +70,20 @@ for (const [role, path] of [
       await expect.poll(count).toBe(2);
     }
     await bell.click();
+    const dropdown = page.getByRole("dialog", { name: "Notifications" });
+    await expect(dropdown).toBeVisible();
+    if (role === "admin")
+      await expect(
+        dropdown.getByText("New order A123 received."),
+      ).toBeVisible();
+    expect(new URL(page.url()).pathname).toBe(path);
+    await expect(page.locator(".inbox-backdrop")).toHaveCSS(
+      "backdrop-filter",
+      /blur/,
+    );
+    await page.keyboard.press("Escape");
+    await expect(dropdown).toBeHidden();
+    await bell.click();
     const toggle = page.getByRole("button", { name: "Notification sound" });
     await expect(toggle).toHaveAttribute("aria-pressed", "true");
     await toggle.click();
@@ -77,6 +94,7 @@ for (const [role, path] of [
     await expect(bell).toHaveText("2");
     expect(await count()).toBe(before);
     await page.reload();
+    await bell.click();
     await expect(toggle).toHaveAttribute("aria-pressed", "false");
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-pressed", "true");
@@ -380,5 +398,37 @@ test("admin can switch the whole site between winter and classic", async ({
     await expect(page.locator(".snow-control")).toHaveCount(
       value === "winter" ? 1 : 0,
     );
+  }
+});
+
+test("admin can change a long password to a four-digit PIN and sign back in", async ({
+  page,
+  browser,
+}) => {
+  const initial = "test-admin-password-123";
+  const pin = "0371";
+  async function login(tab, password) {
+    await tab.goto("/login");
+    await tab.getByLabel("Email address").fill("admin@thehometownkart.test");
+    await tab.getByLabel("Password", { exact: true }).fill(password);
+    await tab.getByRole("button", { name: "Sign in" }).click();
+    await expect(tab).toHaveURL(/\/account$/);
+  }
+  async function change(current, next) {
+    await page.goto("/account/password");
+    await page.getByLabel("Current password").fill(current);
+    await page.getByLabel("New password", { exact: true }).fill(next);
+    await page.getByLabel("Confirm new password").fill(next);
+    await page.getByRole("button", { name: "Update password" }).click();
+    await expect(page).toHaveURL(/\/account$/);
+  }
+  await login(page, initial);
+  await change(initial, pin);
+  const fresh = await browser.newPage();
+  try {
+    await login(fresh, pin);
+  } finally {
+    await fresh.close();
+    await change(pin, initial);
   }
 });

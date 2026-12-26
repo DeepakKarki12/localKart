@@ -1,3 +1,4 @@
+import { notifyAdmins } from "../services/notifications.js";
 import { Router } from "express";
 import mongoose from "mongoose";
 import { z } from "zod";
@@ -87,24 +88,34 @@ function ticketValue(ticket, position = null) {
   };
 }
 async function notification(
-  customerId,
+  recipients,
   title,
   status,
   session,
   homeVisit = false,
 ) {
-  await Notification.create(
-    [
-      {
-        recipientId: customerId,
-        type: homeVisit ? "HOME_VISIT_UPDATE" : "BOOKING_UPDATE",
-        bookingTitle: title,
-        bookingStatus: status,
-        message: `${homeVisit ? "Home visit" : "Booking update"}: ${title} · ${status.toLowerCase().replaceAll("_", " ")}.`,
-      },
-    ],
+  const event = {
+    type: homeVisit ? "HOME_VISIT_UPDATE" : "BOOKING_UPDATE",
+    bookingTitle: title,
+    bookingStatus: status,
+    message: `${homeVisit ? "Home visit" : "Booking update"}: ${title} · ${status.toLowerCase().replaceAll("_", " ")}.`,
+  };
+  const ids = Array.isArray(recipients) ? recipients : [recipients];
+  if (!ids.length) return;
+  await Notification.insertMany(
+    ids.map((recipientId) => ({ ...event, recipientId })),
     { session },
   );
+  if (homeVisit && status === "REQUESTED") {
+    await notifyAdmins(
+      {
+        type: "HOME_VISIT_REQUEST",
+        shopName: title,
+        message: "New home visit request for " + title + ".",
+      },
+      session,
+    );
+  } else await notifyAdmins(event, session);
 }
 async function broadcast(req, shopId, customerId) {
   const io = req.app.get("io");
@@ -263,13 +274,12 @@ export function bookingRoutes(env) {
         { $set: { status: "CANCELLED" } },
         { session },
       );
-      for (const booking of bookings)
-        await notification(
-          booking.customerId,
-          item.title,
-          "CANCELLED",
-          session,
-        );
+      await notification(
+        bookings.map((booking) => booking.customerId),
+        item.title,
+        "CANCELLED",
+        session,
+      );
     });
     const io = req.app.get("io");
     // Notify affected participants after commit, including cancelled bookings.

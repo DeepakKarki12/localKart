@@ -456,6 +456,13 @@ test("Phase 5: backend rejects forged prices and computes prices from persistent
   assert.equal(pickup.pickupCodeEncrypted, undefined);
   assert.equal((await Product.findById(product._id)).stockQuantity, 8);
   assert.equal(await Notification.countDocuments({ recipientId: owner.id }), 1);
+  assert.equal(
+    await Notification.countDocuments({
+      recipientId: admin.id,
+      type: "NEW_ORDER",
+    }),
+    1,
+  );
 });
 test("Phase 5: order visibility and verification secrets are scoped to the customer", async () => {
   await request(app)
@@ -934,6 +941,8 @@ test("product availability requests notify only their customer and reject unavai
       .set(auth(buyer.token))
       .expect(200)
   ).body;
+  for (const type of ["PRODUCT_REQUEST", "PRODUCT_AVAILABLE", "ORDER_STATUS"])
+    assert.ok(await Notification.exists({ recipientId: admin.id, type }));
   const notice = inbox.items.find((entry) => entry.productId === available.id);
   assert.ok(notice);
   assert.equal(notice.shopSlug, shop.slug);

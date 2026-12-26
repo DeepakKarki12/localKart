@@ -1,6 +1,17 @@
-export function notificationText(item, t) {
+export function notificationText(item, t, role) {
+  if (role === "admin" && item.type === "NEW_ORDER" && item.orderNumber)
+    return t("New order {number} received.", { number: item.orderNumber });
+  if (role === "admin" && item.type === "PRODUCT_AVAILABLE")
+    return t("{shop} marked {product} as available.", {
+      shop: item.shopName,
+      product: item.productName,
+    });
   if (item.type === "SHOP_APPLICATION")
     return t("{shop} submitted a store application.", { shop: item.shopName });
+  if (item.type === "PRODUCT_REQUEST")
+    return t("New product request for {shop}.", { shop: item.shopName });
+  if (item.type === "HOME_VISIT_REQUEST" && item.shopName)
+    return t("New home visit request for {shop}.", { shop: item.shopName });
   if (item.type === "HOME_VISIT_REQUEST")
     return t("Home visit request from {name}.", { name: item.bookingTitle });
   if (item.type === "HOME_VISIT_UPDATE")

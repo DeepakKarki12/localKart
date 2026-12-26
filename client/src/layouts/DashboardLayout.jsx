@@ -1,3 +1,4 @@
+import { NotificationLink } from "../components/NotificationLink";
 import { T } from "../i18n/LanguageContext";
 import { useLanguage } from "../i18n/LanguageContext";
 import { NavLink, Outlet, Link } from "react-router-dom";
@@ -183,10 +184,10 @@ export function DashboardLayout({ admin = false }) {
             <KeyRound size={18} />
             <T>{"Change password"}</T>
           </Link>
-          <Link to="/notifications">
+          <NotificationLink>
             <Bell size={18} />
             <T>{"Notifications"}</T>
-          </Link>
+          </NotificationLink>
           <Link to="/shops">
             <Store size={18} />
             <T>{"Customer website"}</T>

@@ -1,3 +1,8 @@
+import {
+  matchesPasswordRule,
+  passwordHint,
+} from "../../../../shared/password.js";
+import { NotificationLink } from "../../components/NotificationLink";
 import { T } from "../../i18n/LanguageContext";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { useState } from "react";
@@ -180,9 +185,9 @@ export function Account() {
                 </Link>
               </>
             )}
-            <Link to="/notifications">
+            <NotificationLink>
               <T>{"Notifications →"}</T>
-            </Link>
+            </NotificationLink>
           </div>
           <Button
             className="secondary"
@@ -218,10 +223,6 @@ export function ChangePassword() {
     getValues,
     formState: { errors, isSubmitting },
   } = useForm();
-  const rule =
-    user.role === "admin"
-      ? "Use at least 12 characters."
-      : "Use 4 digits or at least 12 characters.";
   return (
     <section className="container market-page password-page">
       <Link className="text-link" to="/account">
@@ -265,11 +266,7 @@ export function ChangePassword() {
               error={errors.newPassword?.message}
               {...register("newPassword", {
                 validate: (value) => {
-                  if (
-                    value.trim().length < 12 &&
-                    !(user.role !== "admin" && /^\d{4}$/.test(value))
-                  )
-                    return rule;
+                  if (!matchesPasswordRule(value)) return passwordHint;
                   if (new TextEncoder().encode(value).length > 72)
                     return "Password must fit within 72 bytes.";
                   return (
@@ -279,7 +276,7 @@ export function ChangePassword() {
                 },
               })}
             />
-            <small className="form-hint">{t(rule)}</small>
+            <small className="form-hint">{t(passwordHint)}</small>
           </div>
           <Field
             label="Confirm new password"

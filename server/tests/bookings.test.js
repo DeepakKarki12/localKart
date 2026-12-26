@@ -83,6 +83,13 @@ before(
     );
     [teacher, barber, stranger] = people;
     customers = people.slice(3);
+    await User.create({
+      name: "Admin",
+      email: "admin@bookings.test",
+      phone: "9876543211",
+      passwordHash: "not-used",
+      role: "admin",
+    });
     [studio, salon] = await Shop.create([
       {
         ownerId: teacher.id,
@@ -282,12 +289,14 @@ test("owner cancellation closes all class bookings, removes links and sends one 
     .set(auth(teacher))
     .expect(200);
   assert.equal(await ClassBooking.countDocuments({ status: "CONFIRMED" }), 0);
-  assert.equal(
-    await Notification.countDocuments({
-      type: "BOOKING_UPDATE",
-      bookingStatus: "CANCELLED",
-    }),
-    2,
+  const admin = await User.findOne({ role: "admin" });
+  const notices = await Notification.find({
+    type: "BOOKING_UPDATE",
+    bookingStatus: "CANCELLED",
+  });
+  assert.deepEqual(
+    notices.map((n) => String(n.recipientId)).sort(),
+    [admin.id, customers[0].id, customers[1].id].sort(),
   );
   await book(item, customers[2]).expect(409);
   const mine = (
@@ -350,6 +359,12 @@ test("home visits have a private location, an owner decision and no effect on wa
     recipientId: barber.id,
     type: "HOME_VISIT_REQUEST",
   });
+  const admin = await User.findOne({ role: "admin" });
+  const adminAlerts = await Notification.find({ recipientId: admin.id });
+  assert.equal(adminAlerts.length, 1);
+  assert.equal(adminAlerts[0].type, "HOME_VISIT_REQUEST");
+  assert.equal(adminAlerts[0].barberTicketId, undefined);
+  assert.ok(!JSON.stringify(adminAlerts).includes(String(point.lat)));
   assert.equal(String(notice.barberTicketId), ticket._id);
   assert.equal(notice.read, false);
   assert.ok(!JSON.stringify(notice).includes(String(point.lat)));

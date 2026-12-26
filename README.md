@@ -4,7 +4,7 @@
 
 Winter is the default theme. Administrators can switch to Classic under **Platform settings → Site theme**. The snowflake control pauses or resumes snowfall for that browser. Guests keep their language on the device, and signed-in users can save English or Hindi to their account.
 
-**My account → Change password** verifies the current password and signs out other devices. Customers and shopkeepers can use a four-digit PIN or a password with at least 12 characters. Administrators must choose at least 12 characters when changing their password. Email OTP is not configured.
+**My account → Change password** verifies the current password and signs out other devices. Customers, shopkeepers and administrators can use a four-digit PIN or a password with at least 12 characters. Email OTP is not configured.
 
 **Your Neighborhood. Your Stores. Online.**
 

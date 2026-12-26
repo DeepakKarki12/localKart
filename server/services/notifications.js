@@ -1,21 +1,35 @@
+import { User } from "../models/User.js";
 import { Notification, Shop, Order } from "../models/marketplace.js";
+// Only pass event details suitable for the admin inbox, never private recipient data.
+export async function notifyAdmins(event, session) {
+  const admins = await User.find({ role: "admin", accountStatus: "active" })
+    .select("_id")
+    .session(session)
+    .lean();
+  if (admins.length)
+    await Notification.insertMany(
+      admins.map(({ _id }) => ({ ...event, recipientId: _id })),
+      { session },
+    );
+}
 export async function orderNotifications(order, session, created = false) {
   const shop = await Shop.findById(order.shopId).session(session);
   const recipients = created
     ? [shop.ownerId]
     : [order.customerId, shop.ownerId];
-  await Notification.create(
-    recipients.map((recipientId) => ({
-      recipientId,
-      orderId: order._id,
-      orderNumber: order.orderNumber,
-      orderStatus: order.orderStatus,
-      type: created ? "NEW_ORDER" : "ORDER_STATUS",
-      message: created
-        ? `New order ${order.orderNumber} needs confirmation.`
-        : `${order.orderNumber}: ${order.orderStatus.replaceAll("_", " ").toLowerCase()}.`,
-    })),
-    { session, ordered: true },
+  const event = {
+    orderId: order._id,
+    orderNumber: order.orderNumber,
+    orderStatus: order.orderStatus,
+    type: created ? "NEW_ORDER" : "ORDER_STATUS",
+    message: created
+      ? `New order ${order.orderNumber} needs confirmation.`
+      : `${order.orderNumber}: ${order.orderStatus.replaceAll("_", " ").toLowerCase()}.`,
+  };
+  await notifyAdmins(event, session);
+  await Notification.insertMany(
+    recipients.map((recipientId) => ({ ...event, recipientId })),
+    { session },
   );
 }
 export async function broadcastOrder(io, orderId) {

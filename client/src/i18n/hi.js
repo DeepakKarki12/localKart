@@ -1,5 +1,11 @@
 // Keys are the original interface text. User-entered content is never translated.
 export default {
+  "New order {number} received.": "नया ऑर्डर {number} आया है।",
+  "{shop} marked {product} as available.":
+    "{shop} ने {product} को उपलब्ध बताया है।",
+  "New product request for {shop}.": "{shop} के लिए उत्पाद का नया अनुरोध आया है।",
+  "New home visit request for {shop}.":
+    "{shop} के लिए होम विज़िट का नया अनुरोध आया है।",
   "Main navigation": "मुख्य मेनू",
   "Dashboard navigation": "डैशबोर्ड मेनू",
   Menu: "मेनू",
@@ -35,7 +41,6 @@ export default {
   "Confirm new password": "नया पासवर्ड दोबारा डालें",
   "Current password is incorrect.": "मौजूदा पासवर्ड गलत है।",
   "Use 4 digits or at least 12 characters.": "4 अंक या कम से कम 12 अक्षर डालें।",
-  "Use at least 12 characters.": "कम से कम 12 अक्षर डालें।",
   "Choose a different password.": "मौजूदा पासवर्ड से अलग पासवर्ड चुनें।",
   "Password must fit within 72 bytes.": "पासवर्ड 72 बाइट से बड़ा नहीं हो सकता।",
   "Passwords do not match.": "दोनों पासवर्ड मेल नहीं खाते।",

@@ -1,3 +1,4 @@
+import { notifyAdmins } from "../services/notifications.js";
 import { Router } from "express";
 import crypto from "node:crypto";
 import mongoose from "mongoose";
@@ -7,7 +8,6 @@ import {
   Product,
   CatalogProduct,
   MediaAsset,
-  Notification,
   Order,
 } from "../models/marketplace.js";
 import { User } from "../models/User.js";
@@ -58,23 +58,15 @@ export function shopsRoutes(env) {
           { $set: { role: "shopkeeper" } },
           { session },
         );
-        const admins = await User.find({
-          role: "admin",
-          accountStatus: "active",
-        })
-          .select("_id")
-          .session(session);
-        if (admins.length)
-          await Notification.insertMany(
-            admins.map((admin) => ({
-              recipientId: admin._id,
-              type: "SHOP_APPLICATION",
-              shopId: shop._id,
-              shopName: shop.name,
-              message: `${shop.name} is awaiting approval.`,
-            })),
-            { session },
-          );
+        await notifyAdmins(
+          {
+            type: "SHOP_APPLICATION",
+            shopId: shop._id,
+            shopName: shop.name,
+            message: shop.name + " is awaiting approval.",
+          },
+          session,
+        );
       });
       req.app.get("io")?.to("admins").emit("approvals:changed");
       res.status(201).json({ shop });

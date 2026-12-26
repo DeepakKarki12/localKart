@@ -464,10 +464,10 @@ export function OrderPanel({ order, manage = false }) {
     </div>
   );
 }
-export function Notifications() {
+export function Notifications({ dropdown = false }) {
   const { t } = useLanguage();
   const { user } = useAuth();
-  const query = useData("notifications", "/notifications?limit=50", {
+  const query = useData(["notifications", user.id], "/notifications?limit=50", {
     refetchInterval: 20000,
   });
   const markRead = useAction();
@@ -499,7 +499,7 @@ export function Notifications() {
       ) {
         try {
           new Notification("TheHometownKart", {
-            body: notificationText(item, t),
+            body: notificationText(item, t, user.role),
             tag: item._id,
             silent: true,
           });
@@ -508,9 +508,9 @@ export function Notifications() {
       seen.current.add(item._id);
     }
     initialized.current = true;
-  }, [query.data, enabled, t]);
+  }, [query.data, enabled, t, user.role]);
   return (
-    <section className="container market-page">
+    <section className={dropdown ? "inbox-content" : "container market-page"}>
       <PageHeading eyebrow="Stay in the loop" title={t("Notifications")}>
         <div className="row-actions notification-controls">
           <NotificationSoundButton />
@@ -557,15 +557,18 @@ export function Notifications() {
           </Button>
         </div>
       </PageHeading>
-      <p className="muted">
-        <T>
-          {
-            "Order updates and requested item availability are saved here and checked regularly, even when live updates are unavailable."
-          }
-        </T>
-      </p>
+      {!dropdown && (
+        <p className="muted">
+          <T>
+            {
+              "Order updates and requested item availability are saved here and checked regularly, even when live updates are unavailable."
+            }
+          </T>
+        </p>
+      )}
       <QueryState query={query} empty={query.data?.items.length === 0}>
         {query.data?.items.map((item) => {
+          const text = notificationText(item, t, user.role);
           const visit =
             item.type === "HOME_VISIT_REQUEST" &&
             visits.data?.items.find(
@@ -577,23 +580,27 @@ export function Notifications() {
               key={item._id}
             >
               <div>
-                {item.type === "PRODUCT_AVAILABLE" &&
-                item.shopSlug &&
-                item.productId ? (
+                {user.role === "admin" &&
+                !item.orderId &&
+                item.type !== "SHOP_APPLICATION" ? (
+                  <p>{text}</p>
+                ) : item.type === "PRODUCT_AVAILABLE" &&
+                  item.shopSlug &&
+                  item.productId ? (
                   <Link
                     to={`/shop/${encodeURIComponent(item.shopSlug)}?product=${item.productId}`}
                   >
-                    {notificationText(item, t)} <T>{"View item"}</T>
+                    {text} <T>{"View item"}</T>
                   </Link>
                 ) : item.type === "SHOP_APPLICATION" ? (
                   <Link to={`/admin/shops/${item.shopId}`}>
-                    {notificationText(item, t)}{" "}
+                    {text}{" "}
                     <span className="text-link">{t("Review store")}</span>
                   </Link>
                 ) : item.type === "HOME_VISIT_REQUEST" ? (
                   <>
                     <Link to="/shopkeeper/bookings">
-                      {notificationText(item, t)}{" "}
+                      {text}{" "}
                       <span className="text-link">
                         {t("Live barber queue")}
                       </span>
@@ -607,13 +614,11 @@ export function Notifications() {
                   </>
                 ) : item.type === "BOOKING_UPDATE" ||
                   item.type === "HOME_VISIT_UPDATE" ? (
-                  <Link to="/bookings">{notificationText(item, t)}</Link>
+                  <Link to="/bookings">{text}</Link>
                 ) : item.orderId ? (
-                  <Link to={`/orders/${item.orderId}`}>
-                    {notificationText(item, t)}
-                  </Link>
+                  <Link to={`/orders/${item.orderId}`}>{text}</Link>
                 ) : (
-                  <p>{item.message}</p>
+                  <p>{text}</p>
                 )}
                 <small>{dateTime(item.createdAt)}</small>
               </div>

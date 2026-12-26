@@ -287,11 +287,11 @@ for (const role of ["customer", "shopkeeper", "admin"])
           .patch("/api/auth/password")
           .set("Authorization", "Bearer " + signup.body.accessToken)
           .send({ currentPassword, newPassword, ...extra });
-      const next = role === "customer" ? "0418" : "long-test-password";
+      const next = role === "shopkeeper" ? "long-test-password" : "0418";
       await request(app).patch("/api/auth/password").send({}).expect(401);
       await change("9999", next).expect(400);
       await change(customer.password, next, { userId: customerId }).expect(400);
-      await change(customer.password, role === "admin" ? "1234" : "12").expect(
+      await change(customer.password, role === "admin" ? "12a4" : "12").expect(
         400,
       );
       await change(customer.password, customer.password).expect(400);

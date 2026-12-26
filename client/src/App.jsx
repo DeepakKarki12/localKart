@@ -1,6 +1,7 @@
 import { lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route, Link } from "react-router-dom";
 import { Layout } from "./layouts/Layout";
+import { PageMetadata } from "./components/PageMetadata";
 import { Home } from "./pages/customer/Home";
 import { Shops, SearchProducts } from "./pages/customer/Shops";
 import { AuthPage } from "./pages/customer/AuthPage";
@@ -84,6 +85,7 @@ const AdminSecurity = adminPage("AdminSecurity");
 export default function App() {
   return (
     <BrowserRouter>
+      <PageMetadata />
       <Suspense fallback={<Loading />}>
         <Routes>
           <Route element={<Layout />}>
