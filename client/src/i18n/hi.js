@@ -1,5 +1,24 @@
 // Keys are the original interface text. User-entered content is never translated.
 export default {
+  "New customer in the waiting queue.": "एक नया ग्राहक कतार में जुड़ा है।",
+  "New product request.": "उत्पाद का नया अनुरोध आया है।",
+  "Order ready for pickup.": "ऑर्डर तैयार है। कृपया दुकान से ले लें।",
+  "Order out for delivery.": "ऑर्डर डिलीवरी के लिए निकल गया है।",
+  "Order accepted.": "ऑर्डर स्वीकार हो गया है।",
+  "Order completed.": "ऑर्डर पूरा हो गया है।",
+  "Order rejected.": "ऑर्डर अस्वीकार हो गया है।",
+  "Order cancelled.": "ऑर्डर रद्द हो गया है।",
+  "New order received.": "नया ऑर्डर आया है।",
+  "New home visit request": "घर पर सेवा का नया अनुरोध",
+  "Home visit updated.": "घर पर सेवा की जानकारी बदली है।",
+  "Booking updated.": "बुकिंग की जानकारी बदली है।",
+  "New store application.": "दुकान का नया आवेदन आया है।",
+  "Requested item available.": "आपका माँगा हुआ सामान उपलब्ध है।",
+  "New notification.": "नई सूचना आई है।",
+  "Voice alerts are on.": "आवाज़ में सूचनाएँ चालू हैं।",
+  "Test voice": "आवाज़ जाँचें",
+  "Voice unavailable. Check your device’s speech settings.":
+    "आवाज़ उपलब्ध नहीं है। अपने डिवाइस की स्पीच सेटिंग जाँचें।",
   "New order {number} received.": "नया ऑर्डर {number} आया है।",
   "{shop} marked {product} as available.":
     "{shop} ने {product} को उपलब्ध बताया है।",

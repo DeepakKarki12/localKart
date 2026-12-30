@@ -27,13 +27,13 @@ for (const [role, path] of [
     const inbox = [item(1)];
     const requests = [];
     await page.clock.install();
-    // Observe real Web Audio playback without replacing the audio graph.
+    // Observe calls to the device speech engine, including the exact words.
     await page.addInitScript(() => {
-      window.chimes = 0;
-      const start = OscillatorNode.prototype.start;
-      OscillatorNode.prototype.start = function (...args) {
-        start.apply(this, args);
-        if (this.context.state === "running") window.chimes++;
+      window.spoken = [];
+      const speak = speechSynthesis.speak.bind(speechSynthesis);
+      speechSynthesis.speak = (utterance) => {
+        window.spoken.push(utterance.text);
+        speak(utterance);
       };
     });
     await page.route("**/api/**", async (route) => {
@@ -49,16 +49,24 @@ for (const [role, path] of [
       if (pathname.endsWith("/shops/mine")) body = { shop };
       await route.fulfill({ json: body });
     });
-    const count = () => page.evaluate(() => window.chimes);
+    const count = () => page.evaluate(() => window.spoken.length);
     const bell = page.locator('header a[href="/notifications"]');
     await page.goto(path);
     await expect(bell).toHaveText("1");
     await page.getByRole("heading", { level: 1 }).first().click();
     expect(await count()).toBe(0);
-    inbox.unshift(item(2));
+    inbox.unshift({
+      ...item(2),
+      ...(role === "customer"
+        ? { type: "ORDER_STATUS", orderStatus: "READY_FOR_PICKUP" }
+        : { type: "NEW_ORDER" }),
+    });
     await page.clock.fastForward(16000);
     await expect(bell).toHaveText("2");
     await expect.poll(count).toBe(1);
+    expect(await page.evaluate(() => window.spoken[0])).toBe(
+      role === "customer" ? "Order ready for pickup." : "New order received.",
+    );
     await page.clock.fastForward(16000);
     inbox.shift();
     await page.clock.fastForward(16000);
@@ -68,6 +76,9 @@ for (const [role, path] of [
       requests.unshift(item(3));
       await page.clock.fastForward(16000);
       await expect.poll(count).toBe(2);
+      expect(await page.evaluate(() => window.spoken[1])).toBe(
+        "New product request.",
+      );
     }
     await bell.click();
     const dropdown = page.getByRole("dialog", { name: "Notifications" });
@@ -99,6 +110,8 @@ for (const [role, path] of [
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-pressed", "true");
     await expect.poll(count).toBe(1);
+    await page.getByRole("button", { name: "Test voice" }).click();
+    await expect.poll(count).toBe(2);
   });
 }
 
