@@ -1,12 +1,12 @@
 import { test, expect } from "@playwright/test";
 import sharp from "sharp";
 // Runs after marketplace.spec.js via a project dependency; uses its isolated fixtures.
-async function login(page, email, password, destination = "/account") {
+async function login(page, email, password) {
   await page.goto("/login");
   await page.getByLabel("Email address").fill(email);
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page).toHaveURL(destination);
+  await expect(page).toHaveURL("/");
 }
 async function noOverflow(page) {
   expect(
@@ -128,7 +128,7 @@ test("delivery, catalog setup, support settings and mobile dashboards use the re
   await buyer.getByRole("button", { name: "Submit order · ₹85.00" }).click();
   await expect(buyer).toHaveURL(/\/orders\//);
   await expect(buyer.locator(".pickup-code")).toHaveCount(0);
-  await login(owner, "owner@thehometownkart.test", "0317", "/");
+  await login(owner, "owner@thehometownkart.test", "0317");
   await expect(owner.getByRole("link", { name: "Manage store" })).toBeVisible();
   await owner.goto("/shopkeeper/orders");
   await owner

@@ -1,5 +1,5 @@
-import { useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   ArrowRight,
   Search,
@@ -14,6 +14,23 @@ import { useAuth } from "../../context/AuthContext";
 import { useCommerce } from "../../context/CommerceContext";
 import { money } from "../../utils/format";
 import { useLanguage } from "../../i18n/LanguageContext";
+import { Loading } from "../../components/UI";
+
+const HomeClasses = lazy(() =>
+  import("./Bookings").then(({ Classes }) => ({ default: Classes })),
+);
+
+export function useHomeService() {
+  const [params] = useSearchParams();
+  const service = params.get("service");
+  return service === "classes" || service === "barbers"
+    ? "/" + service
+    : "/shops";
+}
+
+export function homeServicePath(path) {
+  return path === "/shops" ? "/" : `/?service=${path.slice(1)}`;
+}
 
 const categories = [
   "Groceries",
@@ -129,10 +146,37 @@ const slides = [
   },
 ];
 
-function Highlights() {
+function Highlights({ settings, service }) {
   const { t } = useLanguage();
-  const [index, setIndex] = useState(0);
+  const [index, setIndex] = useState(() =>
+    slides.findIndex((slide) => slide.path === service),
+  );
   const touchX = useRef(0);
+  const [focused, setFocused] = useState(false);
+  const autoplay =
+    service === "/shops" && !!settings && settings.highlightsAutoplay !== false;
+  const seconds = settings?.highlightSeconds ?? 6;
+  useEffect(() => {
+    if (!autoplay || focused) return;
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let timer;
+    function schedule() {
+      clearTimeout(timer);
+      if (!document.hidden && !motion.matches)
+        timer = setTimeout(
+          () => setIndex((i) => (i + 1) % slides.length),
+          seconds * 1000,
+        );
+    }
+    schedule();
+    document.addEventListener("visibilitychange", schedule);
+    motion.addEventListener("change", schedule);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", schedule);
+      motion.removeEventListener("change", schedule);
+    };
+  }, [autoplay, seconds, index, focused]);
   const slide = slides[index];
   const move = (delta) =>
     setIndex((index + delta + slides.length) % slides.length);
@@ -140,6 +184,10 @@ function Highlights() {
     <section
       className="hero"
       data-slide={index}
+      onFocus={() => setFocused(true)}
+      onBlur={(event) =>
+        setFocused(event.currentTarget.contains(event.relatedTarget))
+      }
       onTouchStart={(event) => {
         touchX.current = event.touches[0].clientX;
       }}
@@ -148,11 +196,16 @@ function Highlights() {
         if (Math.abs(delta) > 55) move(delta < 0 ? 1 : -1);
       }}
     >
-      <div className="hero-copy" aria-live="polite">
+      <div
+        className="hero-copy"
+        aria-live={autoplay && !focused ? "off" : "polite"}
+      >
         <h1>
           {t(slide.title)} <em>{t(slide.subtitle)}</em>
         </h1>
-        <Link to={slide.path}>
+        <Link
+          to={slide.path === service ? slide.path : homeServicePath(slide.path)}
+        >
           {t(slide.action)} <ArrowRight size={16} />
         </Link>
       </div>
@@ -186,6 +239,7 @@ function Highlights() {
 export function Home() {
   const { t } = useLanguage();
   const { user } = useAuth();
+  const service = useHomeService();
   const settings = useData("public-settings", "/settings");
   return (
     <>
@@ -198,29 +252,45 @@ export function Home() {
             <Store size={19} /> {t("Manage store")} <ArrowRight size={18} />
           </Link>
         )}
-        <Highlights />
-        <section className="browse-categories">
-          <div className="section-title">
-            <h2>{t("Shop by category")}</h2>
-            <Link to="/shops" className="text-link">
-              {t("Explore all stores")}
-              <ArrowRight size={16} />
-            </Link>
-          </div>
-          <div className="category-grid">
-            {categories.map((category) => (
-              <Link
-                key={category}
-                to={"/shops?category=" + encodeURIComponent(category)}
-              >
-                <span aria-hidden="true" />
-                {t(category)}
-              </Link>
-            ))}
-          </div>
-        </section>
+        <Highlights key={service} settings={settings.data} service={service} />
+        {service === "/shops" && <Categories />}
       </div>
-      <Shops preview />
+      {service === "/classes" ? (
+        <Suspense fallback={<Loading />}>
+          <HomeClasses preview />
+        </Suspense>
+      ) : (
+        <Shops
+          preview
+          businessType={service === "/barbers" ? "BARBER" : "RETAIL"}
+        />
+      )}
     </>
+  );
+}
+
+function Categories() {
+  const { t } = useLanguage();
+  return (
+    <section className="browse-categories">
+      <div className="section-title">
+        <h2>{t("Shop by category")}</h2>
+        <Link to="/shops" className="text-link">
+          {t("Explore all stores")}
+          <ArrowRight size={16} />
+        </Link>
+      </div>
+      <div className="category-grid">
+        {categories.map((category) => (
+          <Link
+            key={category}
+            to={"/shops?category=" + encodeURIComponent(category)}
+          >
+            <span aria-hidden="true" />
+            {t(category)}
+          </Link>
+        ))}
+      </div>
+    </section>
   );
 }

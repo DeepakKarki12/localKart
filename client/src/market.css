@@ -862,8 +862,8 @@ textarea {
   margin-bottom: 15px;
 }
 .service-empty {
-  text-align: center;
-  padding: 40px;
+  margin-block: 12px;
+  color: var(--muted);
 }
 .booking-section-heading {
   display: flex;

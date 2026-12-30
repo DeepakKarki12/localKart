@@ -82,6 +82,9 @@ export function createApp(env, { storage = createStorage(env) } = {}) {
     res.json({
       supportEmail: settings?.supportEmail || "",
       theme: settings?.theme || "winter",
+      snowfallIntensity: settings?.snowfallIntensity ?? "moderate",
+      highlightsAutoplay: settings?.highlightsAutoplay ?? true,
+      highlightSeconds: settings?.highlightSeconds ?? 6,
       notice: settings?.notice || "",
     });
   });

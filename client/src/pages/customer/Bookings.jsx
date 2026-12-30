@@ -26,7 +26,7 @@ import { useLanguage } from "../../i18n/LanguageContext";
 import { dateTime } from "../../utils/format";
 
 const polling = { refetchInterval: 5000 };
-export function Classes() {
+export function Classes({ preview = false }) {
   const { t } = useLanguage();
   const [discipline, setDiscipline] = useState("");
   const [page, setPage] = useState(1);
@@ -36,18 +36,28 @@ export function Classes() {
     polling,
   );
   return (
-    <section className="container market-page">
-      <PageHeading
-        eyebrow={t("Learn, move and grow")}
-        title={t("Online classes")}
-      >
-        <img className="heading-art" src="/classes.webp" alt="" />
-      </PageHeading>
-      <p className="muted">
-        {t(
-          "Live online teaching, gym and yoga sessions. All timings are in India time. Reserve one seat per person; your meeting link appears after booking.",
-        )}
-      </p>
+    <section
+      className={preview ? "container home-stores" : "container market-page"}
+    >
+      {preview ? (
+        <div className="section-title">
+          <h2>{t("Upcoming sessions")}</h2>
+        </div>
+      ) : (
+        <>
+          <PageHeading
+            eyebrow={t("Learn, move and grow")}
+            title={t("Online classes")}
+          >
+            <img className="heading-art" src="/classes.webp" alt="" />
+          </PageHeading>
+          <p className="muted">
+            {t(
+              "Live online teaching, gym and yoga sessions. All timings are in India time. Reserve one seat per person; your meeting link appears after booking.",
+            )}
+          </p>
+        </>
+      )}
       <div className="service-filter" role="group" aria-label={t("Class type")}>
         {[
           ["", "All classes"],
@@ -70,11 +80,7 @@ export function Classes() {
       </div>
       <QueryState query={query}>
         {!query.data?.items.length && (
-          <div className="panel service-empty">
-            <CalendarDays />
-            <h2>{t("No upcoming classes yet")}</h2>
-            <p>{t("Check back for new teaching, gym and yoga sessions.")}</p>
-          </div>
+          <p className="service-empty">{t("No upcoming classes yet")}</p>
         )}
         <div className="service-grid">
           {query.data?.items.map((item) => (
@@ -331,7 +337,7 @@ export function ServiceStore({ shop }) {
               eyebrow={t("India time · Online session")}
             />
             {!query.data?.items.length && (
-              <p className="panel">{t("No upcoming classes yet")}</p>
+              <p className="service-empty">{t("No upcoming classes yet")}</p>
             )}
             <div className="service-grid">
               {query.data?.items.map((item) => (

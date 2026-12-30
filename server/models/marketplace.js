@@ -286,6 +286,7 @@ export const SecurityEvent = mongoose.model(
     },
   }).index({ createdAt: -1 }),
 );
+export const snowfallLevels = ["off", "light", "moderate", "heavy"];
 export const PlatformSettings = mongoose.model(
   "PlatformSettings",
   new Schema({
@@ -293,6 +294,9 @@ export const PlatformSettings = mongoose.model(
     supportEmail: { type: String, default: "support@example.com" },
     platformFeeBps: { type: Number, default: 0 },
     theme: { type: String, enum: ["winter", "classic"], default: "winter" },
+    snowfallIntensity: { type: String, enum: snowfallLevels, default: "moderate" },
+    highlightsAutoplay: { type: Boolean, default: true },
+    highlightSeconds: { type: Number, default: 6, min: 2, max: 60 },
     notice: String,
   }),
 );

@@ -257,6 +257,7 @@ export function Form({
                 type={field.type || "text"}
                 step={field.step}
                 min={field.min}
+                max={field.max}
                 placeholder={t(field.placeholder)}
                 {...register(
                   field.name,

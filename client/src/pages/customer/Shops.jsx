@@ -84,6 +84,7 @@ export function ShopCard({ shop, coordinates }) {
 }
 export function Shops({ preview = false, businessType = "RETAIL" }) {
   const { t } = useLanguage();
+  const barbers = businessType === "BARBER";
   const { location } = useCommerce();
   const [input, setInput] = useState("");
   const { search, page, setPage } = useCatalogSearch(input);
@@ -111,8 +112,8 @@ export function Shops({ preview = false, businessType = "RETAIL" }) {
     >
       {preview ? (
         <div className="section-title">
-          <h2>{t("Stores near you")}</h2>
-          <Link className="text-link" to="/shops">
+          <h2>{t(barbers ? "Barbers near you" : "Stores near you")}</h2>
+          <Link className="text-link" to={barbers ? "/barbers" : "/shops"}>
             {t("View all")} <ArrowRight size={15} />
           </Link>
         </div>
@@ -176,9 +177,12 @@ export function Shops({ preview = false, businessType = "RETAIL" }) {
               />
             ))}
           </div>
+        ) : preview || barbers ? (
+          <p className="service-empty">
+            {t(barbers ? "No barbers available nearby" : "No participating stores here yet")}
+          </p>
         ) : (
           <div className="empty">
-            {preview && <img src="/retail.webp" alt="" />}
             <h3>{t("No participating stores here yet")}</h3>
             <p>{t("Try another city or PIN code, or change your search.")}</p>
             {routeParams.get("category") && (

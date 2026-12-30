@@ -1,7 +1,7 @@
 import { useLanguage } from "../../i18n/LanguageContext";
 import { T } from "../../i18n/LanguageContext";
 import { Link, useNavigate } from "react-router-dom";
-import { useRef, useState, useEffect } from "react";
+import { useRef, useState, useEffect, useLayoutEffect } from "react";
 import { quantityLimit } from "../../utils/stock";
 import { z } from "zod";
 import { useCommerce } from "../../context/CommerceContext";
@@ -17,8 +17,28 @@ import {
 } from "../../components/MarketUI";
 import { money } from "../../utils/format";
 import { api, errorMessage } from "../../services/api";
+function useCheckoutShop(cart) {
+  const cache = useQueryClient();
+  const storefront = ["storefront", cart.slug];
+  return useData(["shop", cart.slug], `/shops/${cart.slug}`, {
+    enabled: !!cart.items.length,
+    // Keep the request alive when checkout takes over from the basket.
+    queryFn: async () => (await api.get(`/shops/${encodeURIComponent(cart.slug)}`)).data,
+    initialData: () => {
+      const data = cache.getQueryData(storefront);
+      return data && { shop: data.shop };
+    },
+    initialDataUpdatedAt: () => cache.getQueryState(storefront)?.dataUpdatedAt,
+  });
+}
+
+export function BasketRoute({ checkout }) {
+  return checkout ? <Checkout /> : <Cart />;
+}
+
 export function Cart() {
   const { cart, quantity, clear, syncStock, notify } = useCommerce();
+  useCheckoutShop(cart);
   const ids = cart.items
     .map((item) => item.productId)
     .sort()
@@ -143,15 +163,9 @@ export function Cart() {
                 }
               </T>
             </p>
-            {stock.isPending || stock.error ? (
-              <Button disabled>
-                <T>{"Check availability before purchase"}</T>
-              </Button>
-            ) : (
-              <Link className="button" to="/checkout">
-                <T>{"Continue to purchase →"}</T>
-              </Link>
-            )}
+            <Link className="button" to="/checkout">
+              <T>{"Continue to purchase →"}</T>
+            </Link>
           </aside>
         </div>
       )}
@@ -184,9 +198,7 @@ const schema = z
 export function Checkout() {
   const { t } = useLanguage();
   const { cart } = useCommerce();
-  const shop = useData(["shop", cart.slug], `/shops/${cart.slug}`, {
-    enabled: !!cart.items.length,
-  });
+  const shop = useCheckoutShop(cart);
   if (!cart.items.length) return <Cart />;
   return (
     <section className="container market-page">
@@ -207,6 +219,16 @@ function CheckoutForm({ shop }) {
   const [quote, setQuote] = useState(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const submitButton = useRef(null);
+  const reviewVersion = useRef(0);
+  useLayoutEffect(() => {
+    if (!quote || !submitButton.current) return;
+    submitButton.current.focus({ preventScroll: true });
+    submitButton.current.scrollIntoView({
+      behavior: "instant",
+      block: "center",
+    });
+  }, [quote]);
   const key = useRef(crypto.randomUUID());
   const navigate = useNavigate();
   const address = user.addresses?.[0];
@@ -273,7 +295,10 @@ function CheckoutForm({ shop }) {
         ? { deliveryAddress: { label: "Delivery", line, city, pinCode } }
         : {}),
     };
+    const version = ++reviewVersion.current;
+    setQuote(null);
     const response = await api.post("/orders/quote", payload);
+    if (version !== reviewVersion.current) return;
     setQuote({ ...response.data.quote, payload });
   }
   return (
@@ -283,7 +308,10 @@ function CheckoutForm({ shop }) {
           <T>{"Order details"}</T>
         </h2>
         <Notice>{error}</Notice>
-        <div onChange={() => setQuote(null)}>
+        <div onChange={() => {
+          reviewVersion.current++;
+          setQuote(null);
+        }}>
           <Form
             schema={schema}
             defaults={{
@@ -356,6 +384,7 @@ function CheckoutForm({ shop }) {
               submission.
             </p>
             <Button
+              ref={submitButton}
               busy={pending}
               onClick={async () => {
                 setPending(true);

@@ -9,6 +9,7 @@ import {
   AuditLog,
   Subscription,
   PlatformSettings,
+  snowfallLevels,
   CatalogProduct,
   SecurityEvent,
 } from "../models/marketplace.js";
@@ -302,6 +303,9 @@ export function adminRoutes(env) {
         platformFeeBps: 0,
         supportEmail: "",
         theme: "winter",
+        snowfallIntensity: "moderate",
+        highlightsAutoplay: true,
+        highlightSeconds: 6,
         notice: "",
       },
     }),
@@ -312,6 +316,9 @@ export function adminRoutes(env) {
         supportEmail: z.email().or(z.literal("")),
         platformFeeBps: z.number().int().min(0).max(3000),
         theme: z.enum(["winter", "classic"]).optional(),
+        snowfallIntensity: z.enum(snowfallLevels).optional(),
+        highlightsAutoplay: z.boolean().optional(),
+        highlightSeconds: z.number().int().min(2).max(60).optional(),
         notice: z.string().max(500),
       })
       .strict()

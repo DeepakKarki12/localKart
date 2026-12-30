@@ -13,12 +13,12 @@ async function register(page, email, name) {
     page.getByRole("heading", { name: `Hello, ${name.split(" ")[0]}.` }),
   ).toBeVisible();
 }
-async function login(page, email, password, destination = "/account") {
+async function login(page, email, password) {
   await page.goto("/login");
   await page.getByLabel("Email address").fill(email);
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page).toHaveURL(destination);
+  await expect(page).toHaveURL("/");
 }
 async function noOverflow(page) {
   expect(
@@ -167,6 +167,8 @@ test("desktop: application, physical approval, inventory, customer checkout, liv
   await buyer.getByRole("link", { name: "Continue to purchase" }).click();
   await buyer.getByRole("button", { name: "Review current prices" }).click();
   await expect(buyer.getByText("Server-confirmed quote")).toBeVisible();
+  await expect(buyer.getByRole("button", { name: /Submit order/ })).toBeFocused();
+  await expect(buyer.getByRole("button", { name: /Submit order/ })).toBeInViewport({ ratio: 1 });
   await buyer.getByRole("button", { name: /Submit order/ }).click();
   await expect(buyer).toHaveURL(/\/orders\//);
   await expect(buyer.getByText("PENDING", { exact: true })).toBeVisible();
@@ -179,7 +181,7 @@ test("desktop: application, physical approval, inventory, customer checkout, liv
   await expect(buyer.locator(".completion-gift")).toHaveCount(0);
   await expect(buyer.locator(".order-number-pending")).toHaveCSS(
     "color",
-    "rgb(185, 28, 28)",
+    "rgb(255, 153, 153)",
   );
   const code = (await buyer.locator(".pickup-code strong").innerText()).trim();
   await owner.goto("/shopkeeper");
@@ -188,11 +190,11 @@ test("desktop: application, physical approval, inventory, customer checkout, liv
     .filter({ hasText: "Pending orders" })
     .locator("strong");
   await expect(pendingCount).toHaveText("1");
-  await expect(pendingCount).toHaveCSS("color", "rgb(185, 28, 28)");
+  await expect(pendingCount).toHaveCSS("color", "rgb(255, 153, 153)");
   await owner.goto("/shopkeeper/orders");
   await expect(owner.locator(".order-number-pending")).toHaveCSS(
     "color",
-    "rgb(185, 28, 28)",
+    "rgb(255, 153, 153)",
   );
   await expect(owner.locator(".order-actions button")).toHaveCount(2);
   await owner.getByRole("button", { name: "Reject order" }).click();
@@ -485,7 +487,7 @@ test("shopkeepers can edit and bulk-update availability through refresh, while a
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await login(page, "owner@thehometownkart.test", "0317", "/");
+  await login(page, "owner@thehometownkart.test", "0317");
   await page.goto("/shopkeeper/products");
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page
