@@ -12,6 +12,7 @@ import {
   Image,
   useAction,
   useData,
+  useCatalogSearch,
   Pagination,
   Status,
 } from "../../components/MarketUI";
@@ -59,9 +60,9 @@ const blank = {
 export function Products() {
   const { t } = useLanguage();
   const shop = useShop();
-  const [search, setSearch] = useState("");
+  const [input, setInput] = useState("");
+  const { search, page, setPage } = useCatalogSearch(input);
   const [category, setCategory] = useState("");
-  const [page, setPage] = useState(1);
   const [edit, setEdit] = useState(null);
   const [show, setShow] = useState(false);
   const [selected, setSelected] = useState([]);
@@ -401,13 +402,10 @@ export function Products() {
       <div className="store-toolbar">
         <input
           className="search-input"
-          value={search}
+          value={input}
           placeholder={t("Search your products")}
           aria-label={t("Search your products")}
-          onChange={(e) => {
-            setSearch(e.target.value);
-            setPage(1);
-          }}
+          onChange={(e) => setInput(e.target.value)}
         />
         <select
           value={category}

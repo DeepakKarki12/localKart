@@ -54,8 +54,7 @@
   --rim: #8a2017;
   --edge: #7d1c14;
 }
-.store-card .catalog-image.illustration,
-.store-hero .catalog-image.illustration {
+.store-card .catalog-image.illustration {
   object-fit: contain;
   background: transparent;
   padding: 12px;
@@ -214,7 +213,7 @@
 .store-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 23px;
+  gap: 16px;
 }
 .store-card {
   border: 1px solid var(--line);
@@ -231,7 +230,7 @@
   box-shadow: 0 10px 25px #2b4b2010;
 }
 .store-cover {
-  height: 175px;
+  height: 142px;
   background: linear-gradient(130deg, #e5f4ec, #fff6de);
   position: relative;
   overflow: hidden;
@@ -256,7 +255,8 @@
   color: #934822;
 }
 .store-copy {
-  padding: 19px;
+  padding: 16px;
+  min-width: 0;
 }
 .store-copy > small {
   font-size: 12px;
@@ -265,7 +265,7 @@
   letter-spacing: 1.3px;
 }
 .store-copy h2 {
-  font-size: 19px;
+  font-size: 18px;
   font-weight: 700;
   margin: 7px 0;
 }
@@ -275,6 +275,7 @@
   align-items: center;
   font-size: 12px;
   color: var(--muted);
+  overflow-wrap: anywhere;
 }
 .store-tags {
   display: flex;
@@ -380,42 +381,58 @@ textarea {
 .pagination .button {
   padding: 10px 15px;
 }
-.store-hero {
-  display: grid;
-  grid-template-columns: 270px 1fr;
-  gap: 35px;
-  padding: 28px;
-  background: linear-gradient(120deg, #e1f4e9, #fff9e8);
-  border: 1px solid var(--line);
-  border-radius: 20px;
-  margin-bottom: 25px;
-  align-items: center;
-}
-.store-hero > img {
-  width: 100%;
-  height: 230px;
-  border-radius: 13px;
-  object-fit: cover;
-}
-.store-hero h1 {
-  font-size: 38px;
-  letter-spacing: -1.5px;
-  margin: 12px 0;
-}
-.store-hero p {
-  font-size: 13px;
-  color: var(--muted);
-  line-height: 1.8;
-  margin: 8px 0;
+.store-info > summary {
   display: flex;
-  gap: 6px;
+  gap: 14px;
   align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  list-style: none;
 }
-.store-hero a {
+.store-info > summary::-webkit-details-marker {
+  display: none;
+}
+.store-info h1 {
+  font-size: clamp(22px, 3vw, 34px);
+  line-height: 1.15;
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+}
+.store-info > summary span,
+.store-info-body > a {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  font-size: 12px;
+  gap: 5px;
+  font-size: 14px;
+  font-weight: 650;
+  flex-shrink: 0;
+}
+.store-info > summary span {
+  color: var(--deep);
+  min-height: 44px;
+}
+.store-info[open] > summary svg {
+  transform: rotate(180deg);
+}
+.store-info-body {
+  margin-top: 14px;
+  padding: 18px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow-wrap: anywhere;
+}
+.store-info-body > p {
+  font-size: 14px;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+.store-info-body > p svg {
+  display: inline;
+  margin-right: 6px;
+}
+.store-info-body .store-tags {
+  margin: 12px 0;
 }
 .store-toolbar {
   display: flex;
@@ -503,8 +520,20 @@ textarea {
 }
 .product-price .button {
   margin-left: auto;
-  padding: 7px 10px;
-  font-size: 12px;
+  padding: 9px 14px;
+  font-size: 14px;
+  min-height: 40px;
+}
+.product-price .quantity {
+  margin-left: auto;
+  background: var(--wash);
+  color: var(--deep);
+  border-radius: 12px;
+  font-weight: 750;
+}
+.product-price .quantity button {
+  width: 38px;
+  height: 40px;
 }
 .request-box {
   margin: 45px 0;
@@ -1649,7 +1678,7 @@ td pre {
 }
 .order-steps {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   margin-top: 16px;
 }
 .order-steps > li {
@@ -1795,11 +1824,19 @@ td pre {
 }
 .order-actions {
   display: flex;
+  align-items: center;
   gap: 20px;
   flex-wrap: wrap;
   border-top: 1px solid var(--line);
   margin-top: 25px;
   padding-top: 15px;
+}
+.order-actions:empty {
+  display: none;
+}
+.order-actions > .button {
+  flex: 1;
+  min-height: 44px;
 }
 .order-actions .market-form {
   flex: 1;
@@ -2037,9 +2074,6 @@ td pre {
     float: none;
     margin-bottom: 9px;
   }
-  .store-hero {
-    grid-template-columns: 220px 1fr;
-  }
   .store-copy {
     padding: 15px;
   }
@@ -2059,17 +2093,6 @@ td pre {
   }
   .cart-layout {
     grid-template-columns: 1fr;
-  }
-  .store-hero {
-    grid-template-columns: 160px 1fr;
-    padding: 22px;
-    gap: 23px;
-  }
-  .store-hero h1 {
-    font-size: 31px;
-  }
-  .store-hero > img {
-    height: 180px;
   }
   .page-heading h1 {
     font-size: 32px;
@@ -2240,13 +2263,54 @@ td pre {
   }
   .store-grid {
     grid-template-columns: 1fr;
-    gap: 18px;
+    gap: 12px;
+  }
+  .store-card {
+    display: grid;
+    grid-template-columns: 30% minmax(0, 1fr);
+    align-items: center;
+    padding: 10px;
+    gap: 12px;
+    border-radius: 16px;
   }
   .store-cover {
-    height: 180px;
+    height: 100%;
+    border-radius: 12px;
+  }
+  .store-cover img {
+    position: absolute;
+    inset: 0;
+  }
+  .store-open {
+    left: 4px;
+    bottom: 5px;
+    font-size: 10px;
+    padding: 3px 5px;
   }
   .store-copy {
-    padding: 20px;
+    padding: 2px 0;
+  }
+  .store-copy h2 {
+    margin: 3px 0;
+    font-size: 16px;
+    line-height: 1.25;
+  }
+  .store-copy > small {
+    display: block;
+    font-size: 10px;
+    overflow-wrap: anywhere;
+  }
+  .store-copy .store-tags {
+    gap: 4px;
+    margin: 7px 0;
+  }
+  .store-copy .store-tags > span {
+    font-size: 11px;
+    padding: 3px 6px;
+  }
+  .store-bottom {
+    border: 0;
+    padding-top: 0;
   }
   .product-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2269,8 +2333,13 @@ td pre {
     gap: 5px;
   }
   .product-price .button {
-    font-size: 12px;
-    padding: 7px 8px;
+    width: 100%;
+    font-size: 14px;
+    padding: 8px;
+  }
+  .product-price .quantity {
+    width: 100%;
+    justify-content: space-between;
   }
   .product-price > strong {
     font-size: 13px;
@@ -2279,30 +2348,18 @@ td pre {
     font-size: 12px;
     min-height: 27px;
   }
-  .store-hero {
-    display: block;
-    padding: 20px;
-  }
-  .store-hero > img {
-    width: 100%;
-    height: 155px;
-    margin-bottom: 22px;
-    object-fit: cover;
-  }
-  .store-hero h1 {
-    font-size: 30px;
-  }
   .store-toolbar {
     gap: 9px;
-    flex-wrap: wrap;
+    margin: 14px 0;
   }
   .store-toolbar .search-input {
-    flex: 1;
-    min-width: 170px;
+    min-width: 0;
+    padding-inline: 10px;
   }
   .store-toolbar > select {
-    width: 100%;
+    width: 41%;
     min-width: 0;
+    padding-inline: 8px;
   }
   .search-bar {
     padding: 12px;
@@ -2465,6 +2522,9 @@ td pre {
   .toast {
     bottom: 78px;
     font-size: 12px;
+  }
+  body:has(.sticky-cart) .toast {
+    bottom: calc(150px + env(safe-area-inset-bottom));
   }
   .skeleton-grid {
     grid-template-columns: repeat(2, 1fr);

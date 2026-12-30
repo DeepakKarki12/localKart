@@ -445,6 +445,40 @@ test("Images: shared catalog image cannot be deleted by a shopkeeper; per-shop o
     shared.publicId,
   );
 });
+test("a private contact is removed from every public store response", async () => {
+  const slugPath = `/api/shops/${shop.slug}`;
+  const original = await request(app).get(slugPath).expect(200);
+  assert.equal(original.body.shop.phone, shop.phone);
+  await request(app)
+    .patch(`/api/shops/${shop._id}`)
+    .set(auth(owner.token))
+    .send({ phoneVisibility: "AFTER_ORDER" })
+    .expect(200);
+  const directory = await request(app)
+    .get("/api/shops?businessType=RETAIL")
+    .expect(200);
+  assert.equal(
+    directory.body.items.find((item) => item._id === shop._id).phone,
+    undefined,
+  );
+  for (const path of [slugPath, `/api/shops/by-id/${shop._id}`]) {
+    assert.equal(
+      (await request(app).get(path).expect(200)).body.shop.phone,
+      undefined,
+    );
+  }
+  const { body } = await request(app)
+    .get(slugPath + "?storefront=1")
+    .expect(200);
+  assert.equal(body.shop.phone, undefined);
+  assert.ok(body.categories.some((item) => item._id === category._id));
+  assert.ok(body.products.items.some((item) => item._id === product._id));
+  const mine = await request(app)
+    .get("/api/shops/mine")
+    .set(auth(owner.token))
+    .expect(200);
+  assert.equal(mine.body.shop.phone, shop.phone);
+});
 test("Phase 5: backend rejects forged prices and computes prices from persistent products", async () => {
   await place({ ...payload(), subtotal: 1 }).expect(400);
   const response = await place().expect(201);
@@ -476,6 +510,7 @@ test("Phase 5: order visibility and verification secrets are scoped to the custo
       .expect(200)
   ).body.order;
   assert.equal(ownerView.pickupCode, undefined);
+  assert.equal(ownerView.shopPhone, undefined);
   assert.equal(ownerView.pickupCodeEncrypted, undefined);
   const customerView = (
     await request(app)
@@ -484,6 +519,7 @@ test("Phase 5: order visibility and verification secrets are scoped to the custo
       .expect(200)
   ).body.order;
   assert.match(customerView.pickupCode, /^\d{6}$/);
+  assert.equal(customerView.shopPhone, shop.phone);
   const saved = await Order.findById(pickup._id).select(
     "+pickupCodeEncrypted +pickupCodeHash",
   );
@@ -497,8 +533,17 @@ test("Phase 5: transitions reject skips, require rejection reasons and verify pi
       .send({ status: target, ...extra });
   await status("COMPLETED").expect(409);
   await status("REJECTED").expect(400);
-  await status("ACCEPTED").expect(200);
+  await status("READY_FOR_PICKUP").expect(409);
   await status("PREPARING").expect(200);
+  await status("PREPARING").expect(409);
+  const updates = await Notification.find({
+    orderId: pickup._id,
+    recipientId: buyer.id,
+  });
+  assert.deepEqual(
+    updates.map((item) => item.orderStatus),
+    ["PREPARING"],
+  );
   await status("OUT_FOR_DELIVERY").expect(400);
   await status("READY_FOR_PICKUP").expect(200);
   await status("COMPLETED").expect(400);
@@ -1091,7 +1136,8 @@ test(
   },
   async () => {
     const combined = createApp({ ...env, SERVE_CLIENT: true });
-    const page = await request(combined).get("/shop/deep-link").expect(200);
+    const page = await request(combined).get(`/shop/${shop.slug}`).expect(200);
+    await request(combined).get("/shop/missing-store").expect(404);
     assert.match(page.text, /<div id="root">/);
     assert.match(
       page.headers["content-security-policy"],

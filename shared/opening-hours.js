@@ -1,19 +1,18 @@
 // Pure schedule calculation shared by the API and customer storefront.
+const indiaTime = new Intl.DateTimeFormat("en-US", {
+  timeZone: "Asia/Kolkata",
+  weekday: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
 export function openingState(shop, now = new Date()) {
   if (shop.temporarilyClosed)
     return { open: false, text: "Temporarily closed" };
   if (!shop.openingHours?.length)
     return { open: true, text: "Hours not provided" };
   const parts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-US", {
-      timeZone: "Asia/Kolkata",
-      weekday: "short",
-      hour: "2-digit",
-      minute: "2-digit",
-      hourCycle: "h23",
-    })
-      .formatToParts(now)
-      .map((part) => [part.type, part.value]),
+    indiaTime.formatToParts(now).map((part) => [part.type, part.value]),
   );
   const day = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(
     parts.weekday,

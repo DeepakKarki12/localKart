@@ -6,6 +6,8 @@ import { quantityLimit } from "../../utils/stock";
 import { z } from "zod";
 import { useCommerce } from "../../context/CommerceContext";
 import { useAuth } from "../../context/AuthContext";
+import { useQueryClient } from "@tanstack/react-query";
+import { refreshOrders } from "../../hooks/useLiveOrders";
 import { Button, Notice } from "../../components/UI";
 import {
   PageHeading,
@@ -200,6 +202,7 @@ export function Checkout() {
 }
 function CheckoutForm({ shop }) {
   const { user } = useAuth();
+  const cache = useQueryClient();
   const { cart, clear, notify } = useCommerce();
   const [quote, setQuote] = useState(null);
   const [pending, setPending] = useState(false);
@@ -369,6 +372,7 @@ function CheckoutForm({ shop }) {
                     },
                   );
                   clear();
+                  refreshOrders(cache);
                   notify(
                     "Order submitted. Waiting for the shopkeeper to confirm.",
                   );

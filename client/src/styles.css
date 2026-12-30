@@ -90,6 +90,23 @@ h1 {
   margin-inline: auto;
   padding-inline: clamp(18px, 4vw, 48px);
 }
+.initial-page .brand {
+  min-height: 72px;
+  width: fit-content;
+}
+.initial-page h1 {
+  margin-block: 32px 10px;
+  font-size: clamp(22px, 3vw, 34px);
+}
+.initial-page p {
+  max-width: 60ch;
+  color: var(--muted);
+}
+.initial-page nav {
+  margin-top: 22px;
+  color: var(--green);
+  font-weight: 650;
+}
 .eyebrow {
   font-size: 11px;
   font-weight: 750;
@@ -108,12 +125,9 @@ h1 {
   gap: 9px;
   padding: 12px 19px;
   border: 1px solid var(--rim);
-  border-radius: 13px;
-  background: linear-gradient(var(--face), var(--base));
-  box-shadow:
-    inset 0 1px 0 #ffffff40,
-    0 3px 0 var(--edge),
-    0 6px 12px #073d2915;
+  border-radius: 12px;
+  background: var(--face);
+  box-shadow: 0 2px 4px #1638570d;
   color: white;
   font-size: 14px;
   line-height: 1.4;
@@ -139,10 +153,7 @@ h1 {
   .button:hover:not(:disabled) {
     transform: translateY(-1px);
     filter: brightness(1.04);
-    box-shadow:
-      inset 0 1px 0 #ffffff45,
-      0 4px 0 var(--edge),
-      0 8px 15px #073d2920;
+    box-shadow: 0 4px 12px #10316516;
   }
   .text-link:hover,
   .nav a:hover:not(.button),
@@ -151,10 +162,8 @@ h1 {
   }
 }
 .button:active:not(:disabled) {
-  transform: translateY(2px);
-  box-shadow:
-    inset 0 2px 3px #0002,
-    0 1px var(--edge);
+  transform: scale(.97);
+  box-shadow: none;
 }
 .button:disabled {
   opacity: 0.55;
@@ -273,7 +282,7 @@ h1 {
   align-items: center;
 }
 .nav {
-  min-height: 82px;
+  min-height: 72px;
   gap: 28px;
   font-size: 14px;
   font-weight: 650;
@@ -373,7 +382,7 @@ h1 {
   right: -10px;
 }
 .service-nav {
-  border-top: 1px solid #edf1ee;
+  background: transparent;
 }
 .service-links {
   gap: 35px;
@@ -728,8 +737,7 @@ h1 {
     right: 0;
     justify-content: space-around;
     padding: 9px 8px calc(8px + env(safe-area-inset-bottom));
-    background: #fffffff7;
-    backdrop-filter: blur(15px);
+    background: white;
     border-top: 1px solid var(--line);
     box-shadow: 0 -5px 22px #17352808;
     z-index: 50;
@@ -757,6 +765,9 @@ h1 {
   }
   .mobile-nav .active svg {
     stroke-width: 2.6;
+    background: var(--wash);
+    box-shadow: 0 0 0 5px var(--wash);
+    border-radius: 8px;
   }
 }
 @media (max-width: 390px) {

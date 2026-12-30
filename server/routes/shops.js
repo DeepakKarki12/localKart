@@ -25,6 +25,28 @@ import { audit } from "../services/audit.js";
 import { z } from "zod";
 import { ClassSession, BarberTicket } from "../models/bookings.js";
 export const liveShopFilter = { approvalStatus: "APPROVED", active: true };
+// Shops created before business types were added are retail stores.
+const retailType = mongoose.trusted({ $in: ["RETAIL", null] });
+
+function publicDetails(shop) {
+  const value = shop.toObject();
+  delete value.businessDetails;
+  if (value.phoneVisibility !== "PUBLIC") delete value.phone;
+  return value;
+}
+
+function publicCategories(shopId, query) {
+  return paged(Category, { shopId, active: true }, query, {
+    sort: { displayOrder: 1, name: 1 },
+  });
+}
+
+function publicProducts(shopId, query) {
+  return paged(Product, productFilter(query, { shopId, active: true }), query, {
+    populate: { path: "catalogId", select: "image name barcode" },
+  });
+}
+
 const restoreListing = z.strictObject({ active: z.literal(true) });
 function parseEdit(schema, body) {
   const restore = restoreListing.safeParse(body);
@@ -80,11 +102,13 @@ export function shopsRoutes(env) {
       res.json({ shop: await Shop.findOne({ ownerId: req.user.id }) }),
   );
   router.get("/shops", async (req, res) => {
-    const filter = { ...liveShopFilter };
-    if (req.query.businessType)
-      filter.businessType = z
-        .enum(["RETAIL", "CLASSES", "BARBER"])
-        .parse(req.query.businessType);
+    const type = z
+      .enum(["RETAIL", "CLASSES", "BARBER"])
+      .parse(req.query.businessType ?? "RETAIL");
+    const filter = {
+      ...liveShopFilter,
+      businessType: type === "RETAIL" ? retailType : type,
+    };
     if (req.query.pinCode) {
       const pinCode = z
         .string()
@@ -118,15 +142,18 @@ export function shopsRoutes(env) {
         escaped(String(req.query.category).slice(0, 100)),
         "i",
       );
-    res.json(
-      await paged(Shop, filter, req.query, { select: "-businessDetails" }),
-    );
+    const result = await paged(Shop, filter, req.query, {
+      select:
+        req.query.view === "cards"
+          ? "name slug category businessType image.thumbnailUrl neighborhood city coordinates openingHours temporarilyClosed pickupEnabled deliveryEnabled preparationMinutes"
+          : "-businessDetails",
+    });
+    result.items = result.items.map(publicDetails);
+    res.json(result);
   });
   router.get("/shops/by-id/:id", async (req, res) => {
     const shop = await publicShop(req.params.id);
-    const value = shop.toObject();
-    delete value.businessDetails;
-    res.json({ shop: value });
+    res.json({ shop: publicDetails(shop) });
   });
   router.get("/shops/:slug", async (req, res) => {
     const shop = await Shop.findOne({
@@ -134,7 +161,16 @@ export function shopsRoutes(env) {
       ...liveShopFilter,
     }).select("-businessDetails");
     if (!shop) fail(404, "Store not found.");
-    res.json({ shop });
+    const result = { shop: publicDetails(shop) };
+    if (req.query.storefront === "1" && shop.businessType === "RETAIL") {
+      const [categories, products] = await Promise.all([
+        publicCategories(shop._id, { limit: 100 }),
+        publicProducts(shop._id, {}),
+      ]);
+      result.categories = categories.items;
+      result.products = products;
+    }
+    res.json(result);
   });
   router.patch("/shops/:id", auth, async (req, res) => {
     const values = shopSettingsSchema.parse(req.body);
@@ -186,14 +222,7 @@ export function shopsRoutes(env) {
   });
   router.get("/shops/:shopId/categories", async (req, res) => {
     await publicShop(req.params.shopId);
-    res.json(
-      await paged(
-        Category,
-        { shopId: req.params.shopId, active: true },
-        req.query,
-        { sort: { displayOrder: 1, name: 1 } },
-      ),
-    );
+    res.json(await publicCategories(req.params.shopId, req.query));
   });
   router.get("/manage/shops/:shopId/categories", auth, async (req, res) => {
     await ownShop(req.user, req.params.shopId);
@@ -261,22 +290,14 @@ export function shopsRoutes(env) {
     });
   router.get("/shops/:shopId/products", async (req, res) => {
     await publicShop(req.params.shopId);
-    const filter = productFilter(req, {
-      shopId: req.params.shopId,
-      active: true,
-    });
-    res.json(
-      await paged(Product, filter, req.query, {
-        populate: { path: "catalogId", select: "image name barcode" },
-      }),
-    );
+    res.json(await publicProducts(req.params.shopId, req.query));
   });
   router.get("/manage/shops/:shopId/products", auth, async (req, res) => {
     await ownShop(req.user, req.params.shopId);
     res.json(
       await paged(
         Product,
-        productFilter(req, { shopId: req.params.shopId }),
+        productFilter(req.query, { shopId: req.params.shopId }),
         req.query,
         { populate: { path: "catalogId", select: "image name barcode" } },
       ),
@@ -428,6 +449,7 @@ export function shopsRoutes(env) {
       : undefined;
     const stores = await Shop.find({
       ...liveShopFilter,
+      businessType: retailType,
       ...(pinCode
         ? {
             $or: [
@@ -453,7 +475,7 @@ export function shopsRoutes(env) {
     res.json(
       await paged(
         Product,
-        productFilter(req, {
+        productFilter(req.query, {
           shopId: mongoose.trusted({ $in: stores.map((s) => s._id) }),
           active: true,
         }),
@@ -496,21 +518,14 @@ export function shopsRoutes(env) {
   });
   return router;
 }
-function productFilter(req, filter) {
-  if (req.query.ids) {
-    const ids = z
-      .array(id)
-      .min(1)
-      .max(100)
-      .parse(String(req.query.ids).split(","));
+function productFilter(query, filter) {
+  if (query.ids) {
+    const ids = z.array(id).min(1).max(100).parse(String(query.ids).split(","));
     filter._id = mongoose.trusted({ $in: ids });
   }
-  if (req.query.search)
-    filter.name = new RegExp(
-      escaped(String(req.query.search).slice(0, 100)),
-      "i",
-    );
-  if (req.query.categoryId) filter.categoryId = objectId(req.query.categoryId);
+  if (query.search)
+    filter.name = new RegExp(escaped(String(query.search).slice(0, 100)), "i");
+  if (query.categoryId) filter.categoryId = objectId(query.categoryId);
   return filter;
 }
 async function validateCategory(values, shopId, session) {

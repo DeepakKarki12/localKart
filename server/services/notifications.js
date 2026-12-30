@@ -12,11 +12,17 @@ export async function notifyAdmins(event, session) {
       { session },
     );
 }
-export async function orderNotifications(order, session, created = false) {
-  const shop = await Shop.findById(order.shopId).session(session);
-  const recipients = created
-    ? [shop.ownerId]
-    : [order.customerId, shop.ownerId];
+export async function orderNotifications(
+  order,
+  ownerId,
+  session,
+  created = false,
+) {
+  const recipients = created ? [ownerId] : [order.customerId, ownerId];
+  const status =
+    order.orderStatus === "PREPARING"
+      ? "accepted and preparing"
+      : order.orderStatus.replaceAll("_", " ").toLowerCase();
   const event = {
     orderId: order._id,
     orderNumber: order.orderNumber,
@@ -24,7 +30,7 @@ export async function orderNotifications(order, session, created = false) {
     type: created ? "NEW_ORDER" : "ORDER_STATUS",
     message: created
       ? `New order ${order.orderNumber} needs confirmation.`
-      : `${order.orderNumber}: ${order.orderStatus.replaceAll("_", " ").toLowerCase()}.`,
+      : `${order.orderNumber}: ${status}.`,
   };
   await notifyAdmins(event, session);
   await Notification.insertMany(

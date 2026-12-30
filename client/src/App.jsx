@@ -4,12 +4,12 @@ import { Layout } from "./layouts/Layout";
 import { PageMetadata } from "./components/PageMetadata";
 import { Home } from "./pages/customer/Home";
 import { Shops, SearchProducts } from "./pages/customer/Shops";
-import { AuthPage } from "./pages/customer/AuthPage";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { Loading } from "./components/UI";
 const load = (file, name) =>
   lazy(() => file().then((module) => ({ default: module[name] })));
 const Account = load(() => import("./pages/customer/Account"), "Account");
+const AuthPage = load(() => import("./pages/customer/AuthPage"), "AuthPage");
 const ChangePassword = load(
   () => import("./pages/customer/Account"),
   "ChangePassword",

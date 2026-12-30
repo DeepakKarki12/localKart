@@ -311,8 +311,13 @@ export function ServiceStore({ shop }) {
         <h1>{shop.name}</h1>
         <p>{shop.description}</p>
         <p>
-          {shop.address}, {shop.city} ·{" "}
-          <a href={`tel:${shop.phone}`}>{shop.phone}</a>
+          {shop.address}, {shop.city}
+          {shop.phone && (
+            <>
+              {" "}
+              · <a href={`tel:${shop.phone}`}>{shop.phone}</a>
+            </>
+          )}
         </p>
         <Link className="text-link" to="/bookings">
           {t("My bookings")} →
@@ -525,6 +530,11 @@ export function MyBookings() {
                   {ticket.shopId?.address}, {ticket.shopId?.city}
                 </p>
               )}
+              {ticket.shopId?.phone && (
+                <a className="text-link" href={`tel:${ticket.shopId.phone}`}>
+                  {t("Call store")} · {ticket.shopId.phone}
+                </a>
+              )}
               {ticket.shopId?.slug && (
                 <Link className="text-link" to={`/shop/${ticket.shopId.slug}`}>
                   {t("View business")}
@@ -567,6 +577,11 @@ export function MyBookings() {
                 />
               </div>
               <p>{booking.shopId?.name}</p>
+              {booking.shopId?.phone && (
+                <a className="text-link" href={`tel:${booking.shopId.phone}`}>
+                  {t("Call store")} · {booking.shopId.phone}
+                </a>
+              )}
               <p className="service-time">
                 <CalendarDays size={17} />
                 {booking.sessionId && dateTime(booking.sessionId.startsAt)}

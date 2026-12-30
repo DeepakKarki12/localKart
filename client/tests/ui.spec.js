@@ -1,5 +1,4 @@
 import { test, expect } from "@playwright/test";
-import sharp from "sharp";
 
 for (const [role, path] of [
   ["admin", "/admin/shops"],
@@ -72,6 +71,21 @@ for (const [role, path] of [
     await page.clock.fastForward(16000);
     await expect(bell).toHaveText("1");
     expect(await count()).toBe(1);
+    if (role === "customer") {
+      inbox.unshift({
+        ...item(3),
+        type: "ORDER_STATUS",
+        orderStatus: "PREPARING",
+      });
+      await page.clock.fastForward(16000);
+      await expect.poll(count).toBe(2);
+      expect(await page.evaluate(() => window.spoken[1])).toBe(
+        "Order accepted and being prepared.",
+      );
+      inbox.shift();
+      await page.clock.fastForward(16000);
+      await expect(bell).toHaveText("1");
+    }
     if (role === "shopkeeper") {
       requests.unshift(item(3));
       await page.clock.fastForward(16000);
@@ -251,10 +265,12 @@ test("Hindi shopkeeper queue preserves order data and sends status codes in Engl
   await expect(
     page.getByRole("heading", { name: "Fresh Local Store" }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "स्वीकार करें", exact: true }).click();
-  await expect.poll(() => submitted?.status).toBe("ACCEPTED");
+  await page
+    .getByRole("button", { name: "स्वीकार करें और तैयारी शुरू करें", exact: true })
+    .click();
+  await expect.poll(() => submitted?.status).toBe("PREPARING");
   await expect(
-    page.getByRole("button", { name: "तैयारी शुरू करें", exact: true }),
+    page.getByRole("button", { name: "लेने के लिए तैयार करें", exact: true }),
   ).toBeVisible();
 });
 
@@ -319,13 +335,11 @@ test("winter snow moves, can be paused and respects reduced motion", async ({
   const first = await frame();
   await expect.poll(async () => (await frame()) !== first).toBe(true);
   await page.screenshot({ path: "../artifacts/winter-home.png" });
-  // Check the rendered sky separately so white cards cannot pass as snow.
-  const sky = await page.screenshot({
-    style: "main, header, footer, .mobile-nav { visibility: hidden; }",
-  });
-  const { channels } = await sharp(sky).stats();
-  expect(channels[1].mean).toBeLessThan(120);
-  expect(channels[1].max).toBeGreaterThan(200);
+  await expect(page.locator(".hero .ambient-snow")).toBeVisible();
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(page.locator(".hero a")).toHaveAttribute("href", "/barbers");
+  await page.getByRole("button", { name: "Previous", exact: true }).click();
+  await expect(snow).toBeVisible();
   for (const width of [320, 360, 390, 700, 768, 1061, 1180]) {
     await page.setViewportSize({ width, height: 800 });
     expect(

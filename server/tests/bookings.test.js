@@ -97,6 +97,8 @@ before(
         slug: "studio",
         category: "Yoga",
         businessType: "CLASSES",
+        phone: "9876543221",
+        phoneVisibility: "AFTER_ORDER",
         approvalStatus: "APPROVED",
         active: true,
       },
@@ -106,6 +108,8 @@ before(
         slug: "salon",
         category: "Barber",
         businessType: "BARBER",
+        phone: "9876543222",
+        phoneVisibility: "AFTER_ORDER",
         approvalStatus: "APPROVED",
         active: true,
       },
@@ -206,6 +210,25 @@ test("class scheduling validates ownership, type, HTTPS links, capacity and futu
   }
 });
 
+test("service businesses stay outside retail results and keep private phones off their pages", async () => {
+  for (const path of ["/api/shops", "/api/shops?businessType=RETAIL&limit=1"]) {
+    const { body } = await request(app).get(path).expect(200);
+    assert.equal(body.total, 0);
+  }
+  const { body } = await request(app)
+    .get("/api/shops?businessType=BARBER")
+    .expect(200);
+  assert.equal(body.items[0].slug, salon.slug);
+  assert.equal(body.items[0].phone, undefined);
+  for (const shop of [salon, studio]) {
+    const page = await request(app)
+      .get(`/api/shops/${shop.slug}?storefront=1`)
+      .expect(200);
+    assert.equal(page.body.shop.phone, undefined);
+    assert.equal(page.body.products, undefined);
+  }
+});
+
 test("concurrent class bookings cannot oversell; cancellation releases a seat and links remain customer-scoped", async () => {
   const item = await createClass({ capacity: 1 });
   const results = await Promise.all(
@@ -225,6 +248,7 @@ test("concurrent class bookings cannot oversell; cancellation releases a seat an
       .expect(200)
   ).body.items;
   assert.equal(mine[0].sessionId.joinUrl, item.joinUrl);
+  assert.equal(mine[0].shopId.phone, studio.phone);
   assert.equal(
     (
       await request(app)
@@ -306,6 +330,7 @@ test("owner cancellation closes all class bookings, removes links and sends one 
       .expect(200)
   ).body.items[0];
   assert.equal(mine.status, "CANCELLED");
+  assert.equal(mine.shopId.phone, undefined);
   assert.equal(mine.sessionId.joinUrl, undefined);
 });
 
@@ -320,6 +345,7 @@ test("barber queue numbers are ordered, private, and positions one and two carry
     ).body.items[0];
     assert.equal(ticket.number, index + 1);
     assert.equal(ticket.position, index + 1);
+    assert.equal(ticket.shopId.phone, salon.phone);
     assert.equal(ticket.arriveNow, index < 2);
   }
   const publicQueue = (

@@ -47,6 +47,11 @@ export const Shop = mongoose.model(
       neighborhood: String,
       pinCode: String,
       phone: String,
+      phoneVisibility: {
+        type: String,
+        enum: ["PUBLIC", "AFTER_ORDER"],
+        default: "PUBLIC",
+      },
       businessDetails: String,
       coordinates: { lat: Number, lng: Number },
       image,
@@ -236,7 +241,9 @@ export const Notification = mongoose.model(
       read: { type: Boolean, default: false },
     },
     { timestamps: true },
-  ).index({ recipientId: 1, createdAt: -1 }),
+  )
+    .index({ recipientId: 1, createdAt: -1 })
+    .index({ recipientId: 1, read: 1, createdAt: -1, _id: -1 }),
 );
 export const Subscription = mongoose.model(
   "Subscription",

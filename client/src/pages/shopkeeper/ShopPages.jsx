@@ -29,6 +29,7 @@ import { ImageUpload } from "../../components/ImageUpload";
 import { money } from "../../utils/format";
 import { useCommerce } from "../../context/CommerceContext";
 import { ServiceBookings } from "./ServiceBookings";
+import { phoneVisibilityField } from "./Application";
 export function useShop() {
   return useOutletContext().shop;
 }
@@ -313,6 +314,7 @@ const settingsSchema = z.object({
   neighborhood: z.string().min(2).max(300),
   pinCode: z.string().regex(/^[1-9]\d{5}$/),
   phone: z.string().regex(/^[6-9]\d{9}$/),
+  phoneVisibility: z.enum(["PUBLIC", "AFTER_ORDER"]),
   preparationMinutes: z.number().int().min(5).max(1440),
   pickupEnabled: z.enum(["true", "false"]),
   temporarilyClosed: z.enum(["true", "false"]),
@@ -337,6 +339,7 @@ export function ShopSettings() {
           defaults={{
             ...shop,
             businessType: shop.businessType || "RETAIL",
+            phoneVisibility: shop.phoneVisibility ?? "PUBLIC",
             pickupEnabled: String(shop.pickupEnabled),
             temporarilyClosed: String(shop.temporarilyClosed),
           }}
@@ -360,6 +363,7 @@ export function ShopSettings() {
               wide: true,
             },
             { name: "phone", label: "Contact mobile" },
+            phoneVisibilityField,
             { name: "address", label: "Street address", wide: true },
             { name: "city", label: "City" },
             { name: "neighborhood", label: "Neighborhood" },

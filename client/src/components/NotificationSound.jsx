@@ -25,6 +25,7 @@ function announcement(item, source) {
         READY_FOR_PICKUP: "Order ready for pickup.",
         OUT_FOR_DELIVERY: "Order out for delivery.",
         ACCEPTED: "Order accepted.",
+        PREPARING: "Order accepted and being prepared.",
         COMPLETED: "Order completed.",
         REJECTED: "Order rejected.",
         CANCELLED: "Order cancelled.",
@@ -207,7 +208,7 @@ export function NotificationSoundButton() {
         onClick={toggle}
       >
         <Icon size={18} />
-        {t(enabled ? "Sound on" : "Sound off")}
+        {t(enabled ? "Voice alerts on" : "Voice alerts off")}
       </Button>
       {enabled && (
         <Button

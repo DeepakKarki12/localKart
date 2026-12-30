@@ -61,7 +61,7 @@ export function AuthPage({ register = false }) {
   if (user) {
     const destination =
       user.role === "shopkeeper"
-        ? "/shopkeeper"
+        ? "/"
         : owner && user.role === "customer"
           ? "/apply"
           : "/account";

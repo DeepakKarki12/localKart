@@ -1,10 +1,20 @@
 import { useLanguage } from "../../i18n/LanguageContext";
 import { T } from "../../i18n/LanguageContext";
-import { useState, useEffect } from "react";
+import { lazy, useState, useEffect } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { MapPin, Phone, Share2, Plus, ShoppingBasket, X } from "lucide-react";
+import {
+  ChevronDown,
+  MapPin,
+  Phone,
+  Share2,
+  Plus,
+  ShoppingBasket,
+  X,
+} from "lucide-react";
 import {
   useData,
+  useCatalogSearch,
+  useStorefront,
   Image,
   QueryState,
   Pagination,
@@ -19,10 +29,12 @@ import { z } from "zod";
 import { api } from "../../services/api";
 import { Dialog } from "../../components/Dialog";
 import { quantityLimit } from "../../utils/stock";
-import { ServiceStore } from "./Bookings";
+const ServiceStore = lazy(() =>
+  import("./Bookings").then(({ ServiceStore }) => ({ default: ServiceStore })),
+);
 export function Storefront() {
   const { slug } = useParams();
-  const query = useData(["shop", slug], `/shops/${slug}`);
+  const query = useStorefront(slug);
   return (
     <section className="container market-page">
       <QueryState query={query}>
@@ -31,39 +43,41 @@ export function Storefront() {
           query.data.shop.businessType === "BARBER" ? (
             <ServiceStore key={query.data.shop._id} shop={query.data.shop} />
           ) : (
-            <Store shop={query.data.shop} />
+            <Store key={query.data.shop._id} storefront={query} />
           ))}
       </QueryState>
     </section>
   );
 }
-function Store({ shop }) {
+function Store({ storefront }) {
+  const { shop, categories, products: firstPage } = storefront.data;
   const { t } = useLanguage();
-  const { cart, add, notify } = useCommerce();
+  const { cart, add, quantity: changeQuantity, notify } = useCommerce();
   const { user } = useAuth();
-  const [search, setSearch] = useState("");
+  const [input, setInput] = useState("");
+  const { search, page, setPage } = useCatalogSearch(input);
   const [category, setCategory] = useState("");
-  const [page, setPage] = useState(1);
   const [selected, setSelected] = useState(null);
   const [quantity, setQuantity] = useState(1);
   const [params, setParams] = useSearchParams();
+  const productId = params.get("product");
+  const linked = firstPage.items.find((item) => item._id === productId);
   const directProduct = useData(
-    ["product-detail", params.get("product")],
-    `/products/${params.get("product")}`,
-    { enabled: !!params.get("product"), retry: false },
+    ["product-detail", productId],
+    `/products/${productId}`,
+    { enabled: !!productId && !linked, retry: false },
   );
-  const categories = useData(
-    ["categories", shop._id],
-    `/shops/${shop._id}/categories?limit=100`,
-  );
-  const products = useData(
+  const showFirstPage = !search && !category && page === 1;
+  const filtered = useData(
     ["products", shop._id, search, category, page],
     `/shops/${shop._id}/products?${new URLSearchParams({ search, page, ...(category ? { categoryId: category } : {}) })}`,
+    { enabled: !showFirstPage },
   );
+  const products = showFirstPage ? firstPage : filtered.data;
   useEffect(() => {
-    const product = directProduct.data?.product;
+    const product = linked || directProduct.data?.product;
     if (product && String(product.shopId) === shop._id) setSelected(product);
-  }, [directProduct.data, shop._id]);
+  }, [linked, directProduct.data, shop._id]);
   const status = shopOpen(shop);
   const remaining = selected
     ? Math.max(
@@ -97,25 +111,33 @@ function Store({ shop }) {
   }
   return (
     <>
-      <div className="store-hero">
-        <Image
-          image={shop.image}
-          alt={shop.name}
-          detail
-          businessType="RETAIL"
-        />
-        <div>
-          <span className="eyebrow">{shop.category}</span>
+      <details className="store-info">
+        <summary>
           <h1>{shop.name}</h1>
+          <span>
+            {t("Store details")} <ChevronDown size={17} />
+          </span>
+        </summary>
+        <div className="store-info-body">
           <p>{shop.description}</p>
           <p>
             <MapPin size={15} />
             {shop.address}, {shop.neighborhood}, {shop.city} – {shop.pinCode}
           </p>
-          <a href={`tel:${shop.phone}`}>
-            <Phone size={15} />
-            {shop.phone}
-          </a>
+          {shop.phone ? (
+            <a className="text-link" href={`tel:${shop.phone}`}>
+              <Phone size={15} />
+              {shop.phone}
+            </a>
+          ) : (
+            shop.phoneVisibility === "AFTER_ORDER" && (
+              <p>
+                {t(
+                  "Find the store number in your order details after checkout.",
+                )}
+              </p>
+            )
+          )}
           <div className="store-tags">
             <span>
               <T>{status.text}</T>
@@ -139,43 +161,41 @@ function Store({ shop }) {
             <Share2 size={16} />
             <T>{"Share store"}</T>
           </button>
+          {shop.openingHours.length > 0 && (
+            <details className="hours">
+              <summary>
+                <T>{"Opening hours (India time)"}</T>
+              </summary>
+              <div>
+                {shop.openingHours.map((h) => (
+                  <p key={h.day}>
+                    {
+                      [
+                        "Sunday",
+                        "Monday",
+                        "Tuesday",
+                        "Wednesday",
+                        "Thursday",
+                        "Friday",
+                        "Saturday",
+                      ][h.day]
+                    }
+                    : {h.closed ? "Closed" : `${h.open} – ${h.close}`}
+                  </p>
+                ))}
+              </div>
+            </details>
+          )}
         </div>
-      </div>
-      {shop.openingHours.length > 0 && (
-        <details className="hours">
-          <summary>
-            <T>{"Opening hours (India time)"}</T>
-          </summary>
-          <div>
-            {shop.openingHours.map((h) => (
-              <p key={h.day}>
-                {
-                  [
-                    "Sunday",
-                    "Monday",
-                    "Tuesday",
-                    "Wednesday",
-                    "Thursday",
-                    "Friday",
-                    "Saturday",
-                  ][h.day]
-                }
-                : {h.closed ? "Closed" : `${h.open} – ${h.close}`}
-              </p>
-            ))}
-          </div>
-        </details>
-      )}
+      </details>
+      {!status.open && <Notice>{t(status.text)}</Notice>}
       <div className="store-toolbar">
         <input
           className="search-input"
           aria-label={t("Search this store")}
           placeholder={t("Search in this store…")}
-          value={search}
-          onChange={(e) => {
-            setSearch(e.target.value);
-            setPage(1);
-          }}
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
         />
         <select
           aria-label={t("Filter category")}
@@ -188,73 +208,107 @@ function Store({ shop }) {
           <option value="">
             <T>{"All categories"}</T>
           </option>
-          {categories.data?.items.map((c) => (
+          {categories.map((c) => (
             <option value={c._id} key={c._id}>
               {c.name}
             </option>
           ))}
         </select>
       </div>
-      <QueryState query={products} empty={products.data?.items.length === 0}>
+      <QueryState
+        query={showFirstPage ? storefront : filtered}
+        empty={products?.items.length === 0}
+      >
         <div className="product-grid">
-          {products.data?.items.map((product) => (
-            <article className="product-card" key={product._id}>
-              <button
-                className="product-photo"
-                onClick={() => {
-                  setSelected(product);
-                  setQuantity(1);
-                }}
-                aria-label={`View ${product.name}`}
-              >
-                <Image
-                  image={product.image || product.catalogId?.image}
-                  alt={product.name}
-                />
-              </button>
-              <small>{product.unit}</small>
-              <button
-                className="product-title"
-                onClick={() => {
-                  setSelected(product);
-                  setQuantity(1);
-                }}
-              >
-                {product.name}
-              </button>
-              <span
-                className={`availability ${product.availabilityStatus === "OUT_OF_STOCK" ? "unavailable" : ""}`}
-              >
-                {product.inventoryTrackingEnabled && !product.stockQuantity
-                  ? "Out of stock"
-                  : product.availabilityStatus === "CONFIRM_AVAILABILITY"
-                    ? "Shop will confirm availability"
-                    : product.availabilityStatus === "OUT_OF_STOCK"
-                      ? "Out of stock"
-                      : "Available"}
-              </span>
-              <div className="product-price">
-                <strong>{money(product.price)}</strong>
-                {product.mrp > product.price && <del>{money(product.mrp)}</del>}
-                <Button
-                  disabled={!!user && !!blockedReason(product)}
-                  className="secondary"
-                  onClick={() => add(product, shop)}
+          {products?.items.map((product) => {
+            const count =
+              cart.items.find((item) => item.productId === product._id)
+                ?.quantity || 0;
+            const blocked = blockedReason(product);
+            return (
+              <article className="product-card" key={product._id}>
+                <button
+                  className="product-photo"
+                  onClick={() => {
+                    setSelected(product);
+                    setQuantity(1);
+                  }}
+                  aria-label={`View ${product.name}`}
                 >
-                  {user && blockedReason(product) ? (
-                    blockedReason(product)
-                  ) : (
-                    <>
-                      <Plus size={15} />
-                      <T>{"Add"}</T>
-                    </>
+                  <Image
+                    image={product.image || product.catalogId?.image}
+                    alt={product.name}
+                  />
+                </button>
+                <small>{product.unit}</small>
+                <button
+                  className="product-title"
+                  onClick={() => {
+                    setSelected(product);
+                    setQuantity(1);
+                  }}
+                >
+                  {product.name}
+                </button>
+                <span
+                  className={`availability ${product.availabilityStatus === "OUT_OF_STOCK" ? "unavailable" : ""}`}
+                >
+                  {product.inventoryTrackingEnabled && !product.stockQuantity
+                    ? "Out of stock"
+                    : product.availabilityStatus === "CONFIRM_AVAILABILITY"
+                      ? "Shop will confirm availability"
+                      : product.availabilityStatus === "OUT_OF_STOCK"
+                        ? "Out of stock"
+                        : "Available"}
+                </span>
+                <div className="product-price">
+                  <strong>{money(product.price)}</strong>
+                  {product.mrp > product.price && (
+                    <del>{money(product.mrp)}</del>
                   )}
-                </Button>
-              </div>
-            </article>
-          ))}
+                  {count > 0 && user?.role === "customer" ? (
+                    <div className="quantity">
+                      <button
+                        aria-label={t("Decrease {name}", {
+                          name: product.name,
+                        })}
+                        onClick={() => changeQuantity(product._id, count - 1)}
+                      >
+                        −
+                      </button>
+                      <span aria-live="polite">{count}</span>
+                      <button
+                        aria-label={t("Increase {name}", {
+                          name: product.name,
+                        })}
+                        disabled={!!blocked || count >= quantityLimit(product)}
+                        onClick={() => add(product, shop)}
+                      >
+                        +
+                      </button>
+                    </div>
+                  ) : (
+                    <Button
+                      disabled={!!user && !!blocked}
+                      className="secondary"
+                      onClick={() => add(product, shop)}
+                    >
+                      {user && blocked ? (
+                        blocked
+                      ) : (
+                        <>
+                          <Plus size={15} />
+                          <T>{"Add"}</T>
+                        </>
+                      )}
+                    </Button>
+                  )}
+                </div>
+              </article>
+            );
+          })}
         </div>
-        <Pagination data={products.data} page={page} setPage={setPage} />
+        <Pagination data={products} page={page} setPage={setPage} />
       </QueryState>
       <div className="request-box">
         <h2>
@@ -288,8 +342,13 @@ function Store({ shop }) {
       {cart.items.length > 0 && (
         <Link className="sticky-cart" to="/cart">
           <ShoppingBasket size={20} />
-          {cart.items.reduce((n, i) => n + i.quantity, 0)} items from{" "}
-          {cart.shopName}
+          {cart.items.reduce((n, i) => n + i.quantity, 0)} ·{" "}
+          {money(
+            cart.items.reduce(
+              (sum, item) => sum + item.quantity * item.price,
+              0,
+            ),
+          )}
           <span>
             <T>{"View basket →"}</T>
           </span>
@@ -324,11 +383,8 @@ function Store({ shop }) {
               "Ask the shopkeeper for more product information."}
           </p>
           <p>
-            {
-              categories.data?.items.find((c) => c._id === selected.categoryId)
-                ?.name
-            }{" "}
-            · {selected.unit}
+            {categories.find((c) => c._id === selected.categoryId)?.name} ·{" "}
+            {selected.unit}
           </p>
           <Status value={selected.availabilityStatus} />
           <h3>{money(selected.price)}</h3>

@@ -1,5 +1,7 @@
 import { NotificationLink } from "../components/NotificationLink";
-import { useEffect, useLayoutEffect } from "react";
+import { Suspense, useEffect, useLayoutEffect } from "react";
+import { Loading } from "../components/UI";
+import { ProductSearch } from "../pages/customer/Home";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import {
   ShoppingBasket,
@@ -53,31 +55,34 @@ function CustomerNavigation({ signedIn }) {
     pathname === "/" || pathname.startsWith("/shop/") || pathname === "/search";
   return (
     <nav className="service-nav" aria-label={t("Explore TheHometownKart")}>
-      <div className="container service-links">
-        {services.map(([to, label, Icon]) => (
-          <NavLink
-            key={to}
-            to={to}
-            className={({ isActive }) =>
-              isActive || (to === "/shops" && browsing) ? "active" : undefined
-            }
-          >
-            <Icon size={19} />
-            {t(label)}
-          </NavLink>
-        ))}
-        {signedIn && (
-          <>
-            <NavLink to="/orders">
-              <ClipboardList size={18} />
-              {t("My orders")}
+      <div className="container browse-nav">
+        {pathname === "/" && <ProductSearch />}
+        <div className="service-links">
+          {services.map(([to, label, Icon]) => (
+            <NavLink
+              key={to}
+              to={to}
+              className={({ isActive }) =>
+                isActive || (to === "/shops" && browsing) ? "active" : undefined
+              }
+            >
+              <Icon size={19} />
+              {t(label)}
             </NavLink>
-            <NavLink to="/bookings">
-              <CalendarDays size={18} />
-              {t("My bookings")}
-            </NavLink>
-          </>
-        )}
+          ))}
+          {signedIn && (
+            <>
+              <NavLink to="/orders">
+                <ClipboardList size={18} />
+                {t("My orders")}
+              </NavLink>
+              <NavLink to="/bookings">
+                <CalendarDays size={18} />
+                {t("My bookings")}
+              </NavLink>
+            </>
+          )}
+        </div>
       </div>
     </nav>
   );
@@ -102,14 +107,14 @@ function Brand() {
 
 export function Layout() {
   const { t } = useLanguage();
-  const { user, loading } = useAuth();
+  const { user } = useAuth();
   const { cart } = useCommerce();
   const settings = useData("public-settings", "/settings");
   const theme = settings.data?.theme ?? "winter";
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
     document.querySelector('meta[name="theme-color"]').content =
-      theme === "winter" ? "#0b2444" : "#16734b";
+      theme === "winter" ? "#e8f1ff" : "#e7f7ed";
   }, [theme]);
   const { pathname } = useLocation();
   const dashboard =
@@ -120,9 +125,7 @@ export function Layout() {
         : null;
   const authPage = pathname === "/login" || pathname === "/register";
   const shopping =
-    !loading &&
-    !dashboard &&
-    customerPages.has(pathname.split("/")[1].toLowerCase());
+    !dashboard && customerPages.has(pathname.split("/")[1].toLowerCase());
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [pathname]);
@@ -207,10 +210,14 @@ export function Layout() {
               )}
             </nav>
           </div>
-          {shopping && <CustomerNavigation signedIn={!!user} />}
+          {(shopping || pathname === "/") && (
+            <CustomerNavigation signedIn={user?.role === "customer"} />
+          )}
         </header>
         <main>
-          <Outlet />
+          <Suspense fallback={<Loading />}>
+            <Outlet />
+          </Suspense>
         </main>
         <SignInPrompt />
         <footer className="container footer">

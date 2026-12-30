@@ -23,6 +23,7 @@ export const applicationSchema = z
     neighborhood: text,
     pinCode: pin,
     phone,
+    phoneVisibility: z.enum(["PUBLIC", "AFTER_ORDER"]).optional(),
     businessDetails: z.string().max(1000).optional(),
   })
   .strict();
@@ -129,7 +130,7 @@ export const orderSchema = z
   .strict()
   .refine(
     (value) =>
-      new Set(value.items.map((item) => item.productId)).size ===
+      new Set(value.items.map((item) => item.productId.toLowerCase())).size ===
       value.items.length,
     "Duplicate products are not allowed.",
   );

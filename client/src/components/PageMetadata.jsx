@@ -1,17 +1,13 @@
 import { useEffect } from "react";
 import { useLocation, useMatch } from "react-router-dom";
-import { useData } from "./MarketUI";
+import { useStorefront } from "./MarketUI";
 import { metadata, origin, structuredData } from "../../../shared/seo.js";
 
 export function PageMetadata() {
   const { pathname } = useLocation();
   const path = pathname.replace(/\/+$/, "") || "/";
   const slug = useMatch("/shop/:slug")?.params.slug;
-  const { data, isPending } = useData(
-    ["shop", slug],
-    "/shops/" + encodeURIComponent(slug || ""),
-    { enabled: !!slug },
-  );
+  const { data, isPending } = useStorefront(slug);
   useEffect(() => {
     const existing = document.querySelector('link[rel="canonical"]');
     if (slug && isPending && existing?.href === origin + path) return;

@@ -85,16 +85,21 @@ export function ordersRoutes(env) {
       "+pickupCodeEncrypted",
     );
     if (!order) fail(404, "Order not found.");
-    const shop = await Shop.findById(order.shopId);
+    const shop = await Shop.findById(order.shopId)
+      .select("ownerId phone")
+      .lean();
+    const isBuyer = String(order.customerId) === req.user.id;
     if (
       req.user.role !== "admin" &&
-      String(order.customerId) !== req.user.id &&
-      !(req.user.role === "shopkeeper" && String(shop.ownerId) === req.user.id)
+      !isBuyer &&
+      !(req.user.role === "shopkeeper" && String(shop?.ownerId) === req.user.id)
     )
       fail(403, "This order belongs to another account.");
     const result = safeOrder(order);
+    if (isBuyer && !["REJECTED", "CANCELLED"].includes(order.orderStatus))
+      result.shopPhone = shop?.phone;
     if (
-      String(order.customerId) === req.user.id &&
+      isBuyer &&
       order.fulfillmentMethod === "pickup" &&
       !["CANCELLED", "REJECTED", "COMPLETED"].includes(order.orderStatus)
     )

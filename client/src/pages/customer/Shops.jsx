@@ -6,6 +6,7 @@ import { Store, ArrowRight, MapPin, X } from "lucide-react";
 import { useCommerce } from "../../context/CommerceContext";
 import {
   useData,
+  useCatalogSearch,
   Image,
   Pagination,
   QueryState,
@@ -16,16 +17,23 @@ export function ShopCard({ shop, coordinates }) {
   const status = shopOpen(shop);
   const distance = distanceKm(coordinates, shop.coordinates);
   return (
-    <Link className="store-card" to={`/shop/${shop.slug}`}>
+    <Link
+      className="store-card"
+      to={`/shop/${shop.slug}`}
+      onPointerEnter={() => import("./Storefront").catch(() => {})}
+      onFocus={() => import("./Storefront").catch(() => {})}
+    >
       <div className="store-cover" data-business={shop.businessType}>
         <Image
           image={shop.image}
           alt={shop.name}
           businessType={shop.businessType || "RETAIL"}
         />
-        <span className={`store-open ${status.open ? "" : "closed"}`}>
-          <T>{status.text}</T>
-        </span>
+        {(shop.openingHours?.length > 0 || !status.open) && (
+          <span className={`store-open ${status.open ? "" : "closed"}`}>
+            <T>{status.text}</T>
+          </span>
+        )}
       </div>
       <div className="store-copy">
         <small>{shop.category}</small>
@@ -55,8 +63,7 @@ export function ShopCard({ shop, coordinates }) {
               <T>{"Barber appointments"}</T>
             ) : (
               <>
-                <T>{"Prep estimate:"}</T> {shop.preparationMinutes}{" "}
-                <T>{"min"}</T>
+                {shop.preparationMinutes} <T>{"min"}</T>
               </>
             )}
           </span>
@@ -75,14 +82,15 @@ export function ShopCard({ shop, coordinates }) {
     </Link>
   );
 }
-export function Shops({ preview = false, businessType }) {
+export function Shops({ preview = false, businessType = "RETAIL" }) {
   const { t } = useLanguage();
   const { location } = useCommerce();
-  const [search, setSearch] = useState("");
-  const [page, setPage] = useState(1);
+  const [input, setInput] = useState("");
+  const { search, page, setPage } = useCatalogSearch(input);
   const [routeParams] = useSearchParams();
   const params = new URLSearchParams({
-    ...(businessType ? { businessType } : {}),
+    businessType,
+    view: "cards",
     page,
     limit: preview ? 3 : 12,
     ...(location.pinCode
@@ -139,13 +147,10 @@ export function Shops({ preview = false, businessType }) {
             <input
               aria-label={t("Search stores")}
               placeholder={t("Search stores")}
-              value={search}
-              onChange={(event) => {
-                setSearch(event.target.value);
-                setPage(1);
-              }}
+              value={input}
+              onChange={(event) => setInput(event.target.value)}
             />
-            {!businessType && (
+            {businessType === "RETAIL" && (
               <Link to="/search">
                 <T>{"Search products instead →"}</T>
               </Link>
@@ -194,8 +199,8 @@ export function SearchProducts() {
   const { t } = useLanguage();
   const { location } = useCommerce();
   const [routeParams, setRouteParams] = useSearchParams();
-  const search = routeParams.get("q") || "";
-  const [page, setPage] = useState(1);
+  const input = routeParams.get("q") || "";
+  const { search, page, setPage } = useCatalogSearch(input);
   const params = new URLSearchParams({
     page,
     search,
@@ -218,15 +223,14 @@ export function SearchProducts() {
       />
       <input
         className="search-input"
-        value={search}
+        value={input}
         placeholder={t("Search milk, rice, stationery…")}
         aria-label={t("Search products across stores")}
         onChange={(event) => {
           setRouteParams({ q: event.target.value }, { replace: true });
-          setPage(1);
         }}
       />
-      {search.trim().length < 2 ? (
+      {input.trim().length < 2 ? (
         <div className="empty">
           <T>
             {

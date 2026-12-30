@@ -128,13 +128,11 @@ test("delivery, catalog setup, support settings and mobile dashboards use the re
   await buyer.getByRole("button", { name: "Submit order · ₹85.00" }).click();
   await expect(buyer).toHaveURL(/\/orders\//);
   await expect(buyer.locator(".pickup-code")).toHaveCount(0);
-  await login(owner, "owner@thehometownkart.test", "0317", "/shopkeeper");
+  await login(owner, "owner@thehometownkart.test", "0317", "/");
+  await expect(owner.getByRole("link", { name: "Manage store" })).toBeVisible();
   await owner.goto("/shopkeeper/orders");
   await owner
-    .getByRole("button", { name: "Mark accepted", exact: true })
-    .click();
-  await owner
-    .getByRole("button", { name: "Mark preparing", exact: true })
+    .getByRole("button", { name: "Accept & prepare", exact: true })
     .click();
   await owner
     .getByRole("button", { name: "Mark out for delivery", exact: true })

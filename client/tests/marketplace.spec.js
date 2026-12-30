@@ -55,6 +55,9 @@ test("desktop: application, physical approval, inventory, customer checkout, liv
     ],
   ])
     await owner.getByLabel(label, { exact: true }).fill(value);
+  await owner
+    .getByLabel("Who can see your number?")
+    .selectOption("AFTER_ORDER");
   await owner.getByRole("button", { name: "Submit for verification" }).click();
   await expect(
     owner.getByText("PENDING APPROVAL", { exact: true }),
@@ -63,9 +66,18 @@ test("desktop: application, physical approval, inventory, customer checkout, liv
   await admin.goto("/admin/shops");
   const approvals = admin.locator('a[href="/admin/shops"] .sidebar-count');
   await expect(approvals).toHaveText("1");
+  await admin
+    .getByRole("link", { name: /Notifications, [1-9]\d* unread/ })
+    .click();
   await expect(
-    admin.getByRole("link", { name: "Notifications, 1 unread" }),
+    admin
+      .getByRole("dialog")
+      .locator(".notification:not(.read)")
+      .filter({
+        hasText: "Meera Neighborhood Groceries submitted a store application.",
+      }),
   ).toBeVisible();
+  await admin.keyboard.press("Escape");
   await admin
     .getByRole("row")
     .filter({ hasText: "Meera Neighborhood Groceries" })
@@ -143,6 +155,10 @@ test("desktop: application, physical approval, inventory, customer checkout, liv
   await buyer
     .getByRole("link", { name: /Meera Neighborhood Groceries/ })
     .click();
+  await buyer.locator(".store-info > summary").click();
+  await expect(buyer.getByText(/Find the store number/)).toBeVisible();
+  await expect(buyer.locator('a[href^="tel:"]')).toHaveCount(0);
+  await buyer.locator(".store-info > summary").click();
   await buyer.getByRole("button", { name: "Add", exact: true }).click();
   await buyer.goto("/cart");
   await expect(
@@ -154,6 +170,10 @@ test("desktop: application, physical approval, inventory, customer checkout, liv
   await buyer.getByRole("button", { name: /Submit order/ }).click();
   await expect(buyer).toHaveURL(/\/orders\//);
   await expect(buyer.getByText("PENDING", { exact: true })).toBeVisible();
+  await expect(buyer.getByRole("link", { name: /Call store/ })).toHaveAttribute(
+    "href",
+    "tel:9876543210",
+  );
   const progress = buyer.getByRole("progressbar", { name: "Order progress" });
   await expect(progress).toHaveAttribute("aria-valuenow", "1");
   await expect(buyer.locator(".completion-gift")).toHaveCount(0);
@@ -174,12 +194,16 @@ test("desktop: application, physical approval, inventory, customer checkout, liv
     "color",
     "rgb(185, 28, 28)",
   );
+  await expect(owner.locator(".order-actions button")).toHaveCount(2);
+  await owner.getByRole("button", { name: "Reject order" }).click();
+  await expect(owner.getByLabel("Reason for rejection")).toBeVisible();
+  await owner.getByRole("button", { name: "Go back" }).click();
   await owner
-    .getByRole("button", { name: "Mark accepted", exact: true })
+    .getByRole("button", { name: "Accept & prepare", exact: true })
     .click();
-  await owner
-    .getByRole("button", { name: "Mark preparing", exact: true })
-    .click();
+  await expect(buyer.locator(".badge-preparing")).toHaveText(
+    "Accepted & preparing",
+  );
   await owner
     .getByRole("button", { name: "Mark ready for pickup", exact: true })
     .click();
@@ -188,7 +212,7 @@ test("desktop: application, physical approval, inventory, customer checkout, liv
     timeout: 10000,
   });
   await owner.getByRole("button", { name: "Verify pickup & complete" }).click();
-  await expect(progress).toHaveAttribute("aria-valuenow", "5");
+  await expect(progress).toHaveAttribute("aria-valuenow", "4");
   await expect(buyer.locator(".completion-gift")).toBeVisible();
   await buyer.setViewportSize({ width: 360, height: 800 });
   await expect(buyer.locator(".order-progress-caption")).toBeVisible();
@@ -277,6 +301,10 @@ test("mobile: landing, location, browsing, single-store basket and profile have 
   await page
     .getByRole("link", { name: /Meera Neighborhood Groceries/ })
     .click();
+  await expect(page.locator(".product-card").first()).toBeInViewport({
+    ratio: 0.8,
+  });
+  await noOverflow(page);
   await page.getByRole("button", { name: "Add", exact: true }).click();
   const prompt = page.getByRole("dialog", { name: "Sign in to buy" });
   await expect(prompt).toBeVisible();
@@ -457,7 +485,7 @@ test("shopkeepers can edit and bulk-update availability through refresh, while a
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await login(page, "owner@thehometownkart.test", "0317", "/shopkeeper");
+  await login(page, "owner@thehometownkart.test", "0317", "/");
   await page.goto("/shopkeeper/products");
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page
@@ -612,8 +640,11 @@ test("stock limits cap product selection, repeated additions, basket increments 
     await page
       .getByRole("button", { name: "Close product", exact: true })
       .click();
-    await page.getByRole("button", { name: "Add", exact: true }).click();
-    await expect(page.getByRole("status")).toContainText("capped at 10");
+    await expect(
+      page.getByRole("button", { name: `Increase ${p.name}` }),
+    ).toBeDisabled();
+    await page.getByRole("button", { name: `Decrease ${p.name}` }).click();
+    await page.getByRole("button", { name: `Increase ${p.name}` }).click();
     await page.goto("/cart");
     await expect(
       page.getByText("Maximum available: 10", { exact: true }),

@@ -31,7 +31,6 @@ export function WinterTheme({ active, children }) {
   }
   return (
     <Snow.Provider value={{ active, playing, toggle }}>
-      {active && playing && <div className="ambient-snow" aria-hidden="true" />}
       {children}
     </Snow.Provider>
   );
@@ -69,16 +68,19 @@ export function MarketScene({ hero = false }) {
       />
     );
   return (
-    <div className="winter-scene" aria-hidden="true">
-      <img
-        src="/winter-market.webp"
-        alt=""
-        width="1536"
-        height="1024"
-        fetchPriority="high"
-      />
-      {playing && <Snowfall />}
-    </div>
+    <>
+      {hero && playing && <div className="ambient-snow" aria-hidden="true" />}
+      <div className="winter-scene" aria-hidden="true">
+        <img
+          src="/winter-market.webp"
+          alt=""
+          width="1536"
+          height="1024"
+          fetchPriority="high"
+        />
+        {playing && <Snowfall />}
+      </div>
+    </>
   );
 }
 
@@ -94,11 +96,11 @@ function Snowfall() {
     function resize() {
       width = canvas.clientWidth;
       height = canvas.clientHeight;
-      const ratio = Math.min(window.devicePixelRatio, 1.5);
+      const ratio = Math.min(window.devicePixelRatio, 1.25);
       canvas.width = width * ratio;
       canvas.height = height * ratio;
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-      const count = Math.min(190, Math.ceil((width * height) / 1900));
+      const count = Math.min(90, Math.ceil((width * height) / 2300));
       flakes = Array.from({ length: count }, () => {
         const z = 0.52 + Math.random() * 2.6;
         return {
@@ -113,7 +115,7 @@ function Snowfall() {
     }
     function render(now) {
       frame = requestAnimationFrame(render);
-      if (now - last < 1000 / 40) return;
+      if (now - last < 1000 / 30 - 1) return;
       const dt = Math.min(0.06, (now - last) / 1000 || 0);
       last = now;
       const time = now / 1000;
