@@ -1,5 +1,11 @@
 import { NotificationLink } from "../components/NotificationLink";
-import { useEffect, useLayoutEffect } from "react";
+import { Suspense, useEffect, useLayoutEffect } from "react";
+import { Loading } from "../components/UI";
+import {
+  ProductSearch,
+  homeServicePath,
+  useHomeService,
+} from "../pages/customer/Home";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import {
   ShoppingBasket,
@@ -49,35 +55,42 @@ const customerPages = new Set([
 function CustomerNavigation({ signedIn }) {
   const { t } = useLanguage();
   const { pathname } = useLocation();
-  const browsing =
-    pathname === "/" || pathname.startsWith("/shop/") || pathname === "/search";
+  const service = useHomeService();
+  const activeService =
+    pathname === "/"
+      ? service
+      : pathname.startsWith("/shop/") || pathname === "/search"
+        ? "/shops"
+        : pathname;
   return (
     <nav className="service-nav" aria-label={t("Explore TheHometownKart")}>
-      <div className="container service-links">
-        {services.map(([to, label, Icon]) => (
-          <NavLink
-            key={to}
-            to={to}
-            className={({ isActive }) =>
-              isActive || (to === "/shops" && browsing) ? "active" : undefined
-            }
-          >
-            <Icon size={19} />
-            {t(label)}
-          </NavLink>
-        ))}
-        {signedIn && (
-          <>
-            <NavLink to="/orders">
-              <ClipboardList size={18} />
-              {t("My orders")}
-            </NavLink>
-            <NavLink to="/bookings">
-              <CalendarDays size={18} />
-              {t("My bookings")}
-            </NavLink>
-          </>
-        )}
+      <div className="container browse-nav">
+        {pathname === "/" && <ProductSearch />}
+        <div className="service-links">
+          {services.map(([to, label, Icon]) => (
+            <Link
+              key={to}
+              to={pathname === "/" ? homeServicePath(to) : to}
+              className={activeService === to ? "active" : undefined}
+              aria-current={activeService === to ? "page" : undefined}
+            >
+              <Icon size={19} />
+              {t(label)}
+            </Link>
+          ))}
+          {signedIn && (
+            <>
+              <NavLink to="/orders">
+                <ClipboardList size={18} />
+                {t("My orders")}
+              </NavLink>
+              <NavLink to="/bookings">
+                <CalendarDays size={18} />
+                {t("My bookings")}
+              </NavLink>
+            </>
+          )}
+        </div>
       </div>
     </nav>
   );
@@ -102,16 +115,22 @@ function Brand() {
 
 export function Layout() {
   const { t } = useLanguage();
-  const { user, loading } = useAuth();
+  const { user } = useAuth();
   const { cart } = useCommerce();
-  const settings = useData("public-settings", "/settings");
+  const settings = useData("public-settings", "/settings", {
+    refetchInterval: 30000,
+    refetchOnWindowFocus: true,
+  });
   const theme = settings.data?.theme ?? "winter";
+  const snowfall = settings.data
+    ? (settings.data.snowfallIntensity ?? "moderate")
+    : "off";
+  const { pathname } = useLocation();
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
     document.querySelector('meta[name="theme-color"]').content =
-      theme === "winter" ? "#0b2444" : "#16734b";
+      theme === "winter" ? "#0c2026" : "#e7f7ed";
   }, [theme]);
-  const { pathname } = useLocation();
   const dashboard =
     user?.role === "admin"
       ? "/admin"
@@ -120,9 +139,7 @@ export function Layout() {
         : null;
   const authPage = pathname === "/login" || pathname === "/register";
   const shopping =
-    !loading &&
-    !dashboard &&
-    customerPages.has(pathname.split("/")[1].toLowerCase());
+    !dashboard && customerPages.has(pathname.split("/")[1].toLowerCase());
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [pathname]);
@@ -138,7 +155,7 @@ export function Layout() {
   const unreadCount = unread.data?.total || 0;
   useLiveOrders();
   return (
-    <WinterTheme active={theme === "winter"}>
+    <WinterTheme active={theme === "winter"} intensity={snowfall}>
       <NotificationSounds unread={unread.data}>
         <header className="site-header">
           <div className="container nav">
@@ -165,7 +182,7 @@ export function Layout() {
                   <span>{t("Dashboard")}</span>
                 </Link>
               )}
-              {theme === "winter" && <SnowControl />}
+              {theme === "winter" && snowfall !== "off" && <SnowControl />}
               <LanguageSelector />
               {user && (
                 <NotificationLink
@@ -207,10 +224,14 @@ export function Layout() {
               )}
             </nav>
           </div>
-          {shopping && <CustomerNavigation signedIn={!!user} />}
+          {(shopping || pathname === "/") && (
+            <CustomerNavigation signedIn={user?.role === "customer"} />
+          )}
         </header>
         <main>
-          <Outlet />
+          <Suspense fallback={<Loading />}>
+            <Outlet />
+          </Suspense>
         </main>
         <SignInPrompt />
         <footer className="container footer">

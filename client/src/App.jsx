@@ -4,12 +4,12 @@ import { Layout } from "./layouts/Layout";
 import { PageMetadata } from "./components/PageMetadata";
 import { Home } from "./pages/customer/Home";
 import { Shops, SearchProducts } from "./pages/customer/Shops";
-import { AuthPage } from "./pages/customer/AuthPage";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { Loading } from "./components/UI";
 const load = (file, name) =>
   lazy(() => file().then((module) => ({ default: module[name] })));
 const Account = load(() => import("./pages/customer/Account"), "Account");
+const AuthPage = load(() => import("./pages/customer/AuthPage"), "AuthPage");
 const ChangePassword = load(
   () => import("./pages/customer/Account"),
   "ChangePassword",
@@ -18,8 +18,7 @@ const Storefront = load(
   () => import("./pages/customer/Storefront"),
   "Storefront",
 );
-const Cart = load(() => import("./pages/customer/Cart"), "Cart");
-const Checkout = load(() => import("./pages/customer/Cart"), "Checkout");
+const BasketRoute = load(() => import("./pages/customer/Cart"), "BasketRoute");
 const Orders = load(() => import("./pages/customer/Orders"), "Orders");
 const OrderDetail = load(
   () => import("./pages/customer/Orders"),
@@ -103,7 +102,7 @@ export default function App() {
             />
             <Route path="search" element={<SearchProducts />} />
             <Route path="shop/:slug" element={<Storefront />} />
-            <Route path="cart" element={<Cart />} />
+            <Route path="cart" element={<BasketRoute />} />
             <Route path="apply" element={<Application />} />
             {["about", "support", "privacy", "terms"].map((page) => (
               <Route key={page} path={page} element={<Info page={page} />} />
@@ -117,7 +116,7 @@ export default function App() {
             <Route element={<ProtectedRoute role="customer" />}>
               <Route path="orders" element={<Orders />} />
               <Route path="bookings" element={<MyBookings />} />
-              <Route path="checkout" element={<Checkout />} />
+              <Route path="checkout" element={<BasketRoute checkout />} />
             </Route>
             <Route element={<ProtectedRoute role="shopkeeper" />}>
               <Route path="shopkeeper" element={<DashboardLayout />}>

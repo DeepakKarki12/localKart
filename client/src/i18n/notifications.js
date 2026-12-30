@@ -36,6 +36,10 @@ export function notificationText(item, t, role) {
     });
   }
   if (item.orderNumber && item.orderStatus && item.type === "ORDER_STATUS") {
+    if (item.orderStatus === "PREPARING")
+      return t("Order {number} accepted and being prepared.", {
+        number: item.orderNumber,
+      });
     return t("{number}: {status}.", {
       number: item.orderNumber,
       status: t(item.orderStatus.replaceAll("_", " ").toLowerCase()),

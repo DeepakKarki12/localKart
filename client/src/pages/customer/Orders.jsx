@@ -23,14 +23,23 @@ import {
   Form,
 } from "../../components/MarketUI";
 import { Button } from "../../components/UI";
+import { Dialog } from "../../components/Dialog";
+import { refreshOrders } from "../../hooks/useLiveOrders";
 import { HomeVisitActions } from "../../components/HomeVisitActions";
 import { NotificationSoundButton } from "../../components/NotificationSound";
 import { useBarberQueue } from "../../hooks/useBarberQueue";
 import { useCommerce } from "../../context/CommerceContext";
 import { useAuth } from "../../context/AuthContext";
-import { money, dateTime, label } from "../../utils/format";
-import { api } from "../../services/api";
-import { useQueryClient } from "@tanstack/react-query";
+import { money, dateTime, label, orderLabel } from "../../utils/format";
+import { api, errorMessage } from "../../services/api";
+import { useQueryClient, useMutation } from "@tanstack/react-query";
+function OrderBadge({ status }) {
+  return (
+    <Status value={status}>
+      {status === "PREPARING" && <T>{orderLabel(status)}</T>}
+    </Status>
+  );
+}
 export function Orders() {
   const { t } = useLanguage();
   const [page, setPage] = useState(1);
@@ -70,7 +79,7 @@ export function Orders() {
                 </span>
               </div>
               <div>
-                <Status value={order.orderStatus} />
+                <OrderBadge status={order.orderStatus} />
                 <h3>{money(order.totalAmount)}</h3>
               </div>
             </Link>
@@ -103,14 +112,15 @@ function OrderProgress({ order, celebrate }) {
   const { t } = useLanguage();
   const steps = [
     ["PENDING", Clock3],
-    ["ACCEPTED", Check],
     ["PREPARING", Package],
     order.fulfillmentMethod === "pickup"
       ? ["READY_FOR_PICKUP", Store]
       : ["OUT_FOR_DELIVERY", Truck],
     ["COMPLETED", CheckCheck],
   ];
-  const current = steps.findIndex(([status]) => status === order.orderStatus);
+  const currentStatus =
+    order.orderStatus === "ACCEPTED" ? "PREPARING" : order.orderStatus;
+  const current = steps.findIndex(([status]) => status === currentStatus);
   if (current === -1) return null;
   return (
     <div className="order-progress">
@@ -121,7 +131,7 @@ function OrderProgress({ order, celebrate }) {
         aria-valuemin={0}
         aria-valuemax={steps.length}
         aria-valuenow={current + 1}
-        aria-valuetext={t(label(order.orderStatus))}
+        aria-valuetext={t(orderLabel(currentStatus))}
       >
         <div style={{ transform: `scaleX(${(current + 1) / steps.length})` }} />
       </div>
@@ -144,7 +154,7 @@ function OrderProgress({ order, celebrate }) {
                 {index < current ? <Check size={17} /> : <Icon size={17} />}
               </i>
             )}
-            <span>{t(label(status))}</span>
+            <span>{t(orderLabel(status))}</span>
           </li>
         ))}
       </ol>
@@ -154,7 +164,7 @@ function OrderProgress({ order, celebrate }) {
           total: steps.length,
         })}
         {" · "}
-        <strong>{t(label(order.orderStatus))}</strong>
+        <strong>{t(orderLabel(currentStatus))}</strong>
       </p>
     </div>
   );
@@ -166,23 +176,49 @@ export function OrderPanel({ order, manage = false }) {
   const cache = useQueryClient();
   const navigate = useNavigate();
   const [reorderBusy, setReorderBusy] = useState(false);
+  const [declineStatus, setDeclineStatus] = useState(null);
+  const pending = order.orderStatus === "PENDING";
+  const declineLabel = pending ? "Reject order" : "Cancel order";
+  const dispatchStatus =
+    order.fulfillmentMethod === "pickup"
+      ? "READY_FOR_PICKUP"
+      : "OUT_FOR_DELIVERY";
   const next = {
-    PENDING: "ACCEPTED",
-    ACCEPTED: "PREPARING",
-    PREPARING:
-      order.fulfillmentMethod === "pickup"
-        ? "READY_FOR_PICKUP"
-        : "OUT_FOR_DELIVERY",
+    PENDING: "PREPARING",
+    ACCEPTED: dispatchStatus,
+    PREPARING: dispatchStatus,
     OUT_FOR_DELIVERY: "COMPLETED",
   }[order.orderStatus];
+  const nextLabel = pending ? "Accept & prepare" : `Mark ${label(next)}`;
   async function action(status, reason) {
-    await api.patch(`/orders/${order._id}/status`, {
+    const { data } = await api.patch(`/orders/${order._id}/status`, {
       status,
       ...(reason ? { reason } : {}),
     });
-    await cache.invalidateQueries();
+    if (
+      user.role === "shopkeeper" &&
+      next === status &&
+      status !== "COMPLETED"
+    ) {
+      cache.setQueriesData(
+        { queryKey: ["shop-orders", order.shopId, "incoming"] },
+        (page) =>
+          page && {
+            ...page,
+            items: page.items.map((item) =>
+              item._id === order._id ? data.order : item,
+            ),
+          },
+      );
+    }
+    setDeclineStatus(null);
+    refreshOrders(cache);
     notify("Order updated.");
   }
+  const advance = useMutation({
+    mutationFn: () => action(next),
+    onError: (error) => notify(errorMessage(error)),
+  });
   return (
     <div className="order-detail panel">
       <div className="section-title">
@@ -200,7 +236,7 @@ export function OrderPanel({ order, manage = false }) {
             {dateTime(order.createdAt)} · {t(label(order.fulfillmentMethod))}
           </p>
         </div>
-        <Status value={order.orderStatus} />
+        <OrderBadge status={order.orderStatus} />
       </div>
       <OrderProgress
         key={order._id}
@@ -245,6 +281,11 @@ export function OrderPanel({ order, manage = false }) {
             {order.customerName} ·{" "}
             <a href={`tel:${order.phone}`}>{order.phone}</a>
           </p>
+          {order.shopPhone && (
+            <a className="text-link" href={`tel:${order.shopPhone}`}>
+              {t("Call store")} · {order.shopPhone}
+            </a>
+          )}
           {order.deliveryAddress && (
             <p>
               {order.deliveryAddress.line}, {order.deliveryAddress.city} –{" "}
@@ -281,16 +322,17 @@ export function OrderPanel({ order, manage = false }) {
       <div className="order-actions">
         {manage && (
           <>
-            {next && (
+            {next && user.role === "shopkeeper" && (
+              <Button busy={advance.isPending} onClick={() => advance.mutate()}>
+                {t(nextLabel)}
+              </Button>
+            )}
+            {next && user.role === "admin" && (
               <Form
                 schema={z.object({ reason: z.string().max(1000).optional() })}
                 defaults={{ reason: "" }}
-                fields={
-                  user.role === "admin"
-                    ? [{ name: "reason", label: "Administrative reason" }]
-                    : []
-                }
-                submitLabel={t(`Mark ${label(next)}`)}
+                fields={[{ name: "reason", label: "Administrative reason" }]}
+                submitLabel={t(nextLabel)}
                 onSubmit={(values) => action(next, values.reason)}
               />
             )}{" "}
@@ -312,44 +354,59 @@ export function OrderPanel({ order, manage = false }) {
                 submitLabel="Verify pickup & complete"
                 onSubmit={async (values) => {
                   await api.post(`/orders/${order._id}/verify-pickup`, values);
-                  cache.invalidateQueries();
+                  refreshOrders(cache);
                   notify("Pickup verified and order completed.");
                 }}
               />
             )}{" "}
-            {[
-              "PENDING",
-              "ACCEPTED",
-              "PREPARING",
-              "READY_FOR_PICKUP",
-              "OUT_FOR_DELIVERY",
-            ].includes(order.orderStatus) && (
-              <Form
-                schema={z.object({
-                  reason: z.string().trim().min(3).max(1000),
-                })}
-                defaults={{ reason: "" }}
-                fields={[
-                  {
-                    name: "reason",
-                    label:
+            {(next || order.orderStatus === "READY_FOR_PICKUP") && (
+              <Button
+                className="secondary"
+                disabled={advance.isPending}
+                onClick={() => setDeclineStatus(order.orderStatus)}
+              >
+                {t(declineLabel)}
+              </Button>
+            )}
+            {declineStatus && declineStatus === order.orderStatus && (
+              <Dialog
+                label={t(declineLabel)}
+                onClose={() => setDeclineStatus(null)}
+              >
+                <h2>
+                  {t(declineLabel)} · {order.orderNumber}
+                </h2>
+                <Form
+                  schema={z.object({
+                    reason: z.string().trim().min(3).max(1000),
+                  })}
+                  defaults={{ reason: "" }}
+                  fields={[
+                    {
+                      name: "reason",
+                      label:
+                        order.orderStatus === "PENDING"
+                          ? "Reason for rejection"
+                          : "Cancellation reason",
+                    },
+                  ]}
+                  submitLabel={declineLabel}
+                  onSubmit={(values) =>
+                    action(
                       order.orderStatus === "PENDING"
-                        ? "Reason for rejection"
-                        : "Cancellation reason",
-                  },
-                ]}
-                submitLabel={
-                  order.orderStatus === "PENDING"
-                    ? "Reject order"
-                    : "Cancel order"
-                }
-                onSubmit={(values) =>
-                  action(
-                    order.orderStatus === "PENDING" ? "REJECTED" : "CANCELLED",
-                    values.reason,
-                  )
-                }
-              />
+                        ? "REJECTED"
+                        : "CANCELLED",
+                      values.reason,
+                    )
+                  }
+                />
+                <Button
+                  className="secondary"
+                  onClick={() => setDeclineStatus(null)}
+                >
+                  {t("Go back")}
+                </Button>
+              </Dialog>
             )}
           </>
         )}
@@ -382,23 +439,24 @@ export function OrderPanel({ order, manage = false }) {
                 typeof order.shopId === "object"
                   ? order.shopId._id
                   : order.shopId;
-              const shopResponse = await api.get(`/shops/by-id/${shopId}`);
+              const ids = order.items.map((item) => item.productId).join(",");
+              const [shopResponse, productResponse] = await Promise.all([
+                api.get(`/shops/by-id/${shopId}`),
+                api.get(`/shops/${shopId}/products`, {
+                  params: { ids, limit: 100 },
+                }),
+              ]);
               const shop = shopResponse.data.shop;
               if (!shop) {
                 notify("This store is unavailable.");
                 return;
               }
-              const products = await Promise.allSettled(
-                order.items.map((item) =>
-                  api.get(`/products/${item.productId}`),
-                ),
+              const products = new Map(
+                productResponse.data.items.map((item) => [item._id, item]),
               );
               let count = 0;
-              order.items.forEach((item, index) => {
-                const product =
-                  products[index].status === "fulfilled"
-                    ? products[index].value.data.product
-                    : null;
+              order.items.forEach((item) => {
+                const product = products.get(item.productId);
                 if (
                   product?.active &&
                   product.availabilityStatus !== "OUT_OF_STOCK" &&

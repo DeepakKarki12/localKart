@@ -341,12 +341,17 @@ export function bookingRoutes(env) {
       {
         populate: [
           { path: "sessionId", select: "+joinUrl" },
-          { path: "shopId", select: "name slug active approvalStatus" },
+          { path: "shopId", select: "name slug active approvalStatus phone" },
         ],
       },
     );
     result.items = result.items.map((item) => {
       const value = item.toObject();
+      if (
+        value.shopId &&
+        (value.status !== "CONFIRMED" || value.sessionId?.cancelled)
+      )
+        delete value.shopId.phone;
       if (
         value.sessionId &&
         (value.status !== "CONFIRMED" ||
@@ -358,7 +363,7 @@ export function bookingRoutes(env) {
         delete value.sessionId.joinUrl;
       return value;
     });
-    res.json(result);
+    res.set("Cache-Control", "no-store").json(result);
   });
   router.patch(
     "/class-bookings/:id/cancel",
@@ -569,7 +574,7 @@ export function bookingRoutes(env) {
       {
         populate: {
           path: "shopId",
-          select: "name slug address city active approvalStatus",
+          select: "name slug address city active approvalStatus phone",
         },
       },
     );
@@ -585,10 +590,18 @@ export function bookingRoutes(env) {
                 number: mongoose.trusted({ $lt: item.number }),
               }))
             : null;
-        return ticketValue(item, position);
+        const value = ticketValue(item, position);
+        if (
+          value.shopId &&
+          !["WAITING", "ACCEPTED", "ONGOING", "COMPLETED"].includes(
+            value.status,
+          )
+        )
+          delete value.shopId.phone;
+        return value;
       }),
     );
-    res.json(result);
+    res.set("Cache-Control", "no-store").json(result);
   });
   router.patch("/barber-bookings/:id", auth, async (req, res) => {
     const values = z

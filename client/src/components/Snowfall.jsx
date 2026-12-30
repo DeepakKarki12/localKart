@@ -4,7 +4,13 @@ import { useLanguage } from "../i18n/LanguageContext";
 
 const Snow = createContext(null);
 const preference = "thk-snow";
-export function WinterTheme({ active, children }) {
+const snowfallEffects = {
+  light: { density: 0.45, speed: 0.75 },
+  moderate: { density: 1, speed: 1 },
+  heavy: { density: 1.65, speed: 1.25 },
+};
+
+export function WinterTheme({ active, intensity, children }) {
   const [playing, setPlaying] = useState(() => {
     const reduced = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
@@ -31,8 +37,10 @@ export function WinterTheme({ active, children }) {
   }
   return (
     <Snow.Provider value={{ active, playing, toggle }}>
-      {active && playing && <div className="ambient-snow" aria-hidden="true" />}
       {children}
+      {active && playing && intensity !== "off" && (
+        <Snowfall intensity={intensity} />
+      )}
     </Snow.Provider>
   );
 }
@@ -57,7 +65,7 @@ export function SnowControl() {
 }
 
 export function MarketScene({ hero = false }) {
-  const { active, playing } = useContext(Snow);
+  const { active } = useContext(Snow);
   if (!active)
     return (
       <img
@@ -77,43 +85,62 @@ export function MarketScene({ hero = false }) {
         height="1024"
         fetchPriority="high"
       />
-      {playing && <Snowfall />}
     </div>
   );
 }
 
+function crystalPath() {
+  const path = new Path2D();
+  for (let arm = 0; arm < 6; arm++) {
+    const angle = (arm * Math.PI) / 3;
+    const x = Math.cos(angle);
+    const y = Math.sin(angle);
+    path.moveTo(0, 0);
+    path.lineTo(x, y);
+    for (const side of [-1, 1]) {
+      path.moveTo(x * 0.5, y * 0.5);
+      path.lineTo(x * 0.75 - side * y * 0.25, y * 0.75 + side * x * 0.25);
+    }
+  }
+  return path;
+}
+
 // Project falling particles through a perspective camera. Nearby flakes move
 // faster across the scene and blur as they pass in front of the focal plane.
-function Snowfall() {
+function Snowfall({ intensity }) {
   const ref = useRef(null);
   useEffect(() => {
+    const { density, speed } =
+      snowfallEffects[intensity] ?? snowfallEffects.moderate;
     const canvas = ref.current;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
+    const crystal = crystalPath();
     let width, height, frame, flakes, last;
     function resize() {
       width = canvas.clientWidth;
       height = canvas.clientHeight;
-      const ratio = Math.min(window.devicePixelRatio, 1.5);
+      const ratio = Math.min(window.devicePixelRatio, 1.25);
       canvas.width = width * ratio;
       canvas.height = height * ratio;
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-      const count = Math.min(190, Math.ceil((width * height) / 1900));
-      flakes = Array.from({ length: count }, () => {
+      const count = Math.ceil(density * Math.min(230, (width * height) / 4500));
+      flakes = Array.from({ length: count }, (_, index) => {
         const z = 0.52 + Math.random() * 2.6;
         return {
           z,
+          crystal: index % 14 === 0,
           x: Math.random() * width * z,
           y: Math.random() * height * z,
-          speed: 42 + Math.random() * 48,
-          radius: 1.8 + Math.random() * 2.2,
+          speed: speed * (42 + Math.random() * 48),
+          radius: 2 + Math.random() * 1.8,
           phase: Math.random() * Math.PI * 2,
         };
       });
     }
     function render(now) {
       frame = requestAnimationFrame(render);
-      if (now - last < 1000 / 40) return;
+      if (now - last < 1000 / 30 - 1) return;
       const dt = Math.min(0.06, (now - last) / 1000 || 0);
       last = now;
       const time = now / 1000;
@@ -134,7 +161,18 @@ function Snowfall() {
           y = f.y / depth,
           r = f.radius / depth;
         ctx.globalAlpha = 0.92 * Math.min(1, 1.7 / depth);
-        if (depth < 0.85) {
+        if (f.crystal) {
+          const size = Math.min(10, 4 + r * 1.7);
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.rotate(flutter * 0.28);
+          ctx.scale(size, size);
+          ctx.lineWidth = 1.3 / size;
+          ctx.lineCap = "round";
+          ctx.strokeStyle = "#e5faff";
+          ctx.stroke(crystal);
+          ctx.restore();
+        } else if (depth < 0.85) {
           const glow = ctx.createRadialGradient(x, y, 0, x, y, r * 1.65);
           glow.addColorStop(0, "#ffffff");
           glow.addColorStop(0.3, "#ffffffcc");
@@ -170,6 +208,6 @@ function Snowfall() {
       visibility.disconnect();
       cancelAnimationFrame(frame);
     };
-  }, []);
-  return <canvas className="scene-snow" ref={ref} aria-hidden="true" />;
+  }, [intensity]);
+  return <canvas className="site-snow" ref={ref} aria-hidden="true" />;
 }

@@ -1008,18 +1008,54 @@ export function AdminSettings() {
                 supportEmail: z.email().or(z.literal("")),
                 platformFeeBps: z.number().int().min(0).max(3000),
                 theme: z.enum(["winter", "classic"]),
+                snowfallIntensity: z.enum(["off", "light", "moderate", "heavy"]),
+                highlightsAutoplay: z.enum(["on", "off"]).transform(value => value === "on"),
+                highlightSeconds: z.number().int().min(2).max(60),
                 notice: z.string().max(500),
               })}
-              defaults={{ theme: "winter", ...query.data.settings }}
+              defaults={{
+                theme: "winter",
+                snowfallIntensity: "moderate",
+                highlightSeconds: 6,
+                ...query.data.settings,
+                highlightsAutoplay: query.data.settings.highlightsAutoplay === false ? "off" : "on",
+              }}
               fields={[
+                {
+                  name: "highlightsAutoplay",
+                  label: "Homepage feature rotation",
+                  type: "select",
+                  options: [
+                    { value: "on", label: "Automatic" },
+                    { value: "off", label: "Manual only" },
+                  ],
+                },
+                {
+                  name: "highlightSeconds",
+                  type: "number",
+                  label: "Seconds per feature (2–60)",
+                  min: 2,
+                  max: 60,
+                },
                 {
                   name: "theme",
                   label: "Site theme",
                   type: "select",
-                  wide: true,
                   options: [
-                    { value: "winter", label: "Winter with snowfall" },
+                    { value: "winter", label: "Winter" },
                     { value: "classic", label: "Classic" },
+                  ],
+                },
+                {
+                  name: "snowfallIntensity",
+                  label: "Snowfall intensity",
+                  type: "select",
+                  help: "Applies across the site when the winter theme is active.",
+                  options: [
+                    { value: "off", label: "Off" },
+                    { value: "light", label: "Light · Mild days" },
+                    { value: "moderate", label: "Moderate · Cold days" },
+                    { value: "heavy", label: "Heavy · Very cold days" },
                   ],
                 },
                 { name: "supportEmail", label: "Support email", type: "email" },

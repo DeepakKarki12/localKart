@@ -1,5 +1,109 @@
 import { test, expect } from "@playwright/test";
-import sharp from "sharp";
+
+async function signInAdmin(page, testInfo) {
+  await page.goto("/login");
+  if (testInfo) {
+    await expect(page.locator(".auth-card")).toHaveCSS(
+      "background-image",
+      /gradient/,
+    );
+    await expect(page.locator("#email")).toHaveCSS(
+      "background-color",
+      "rgb(12, 30, 41)",
+    );
+    await page.screenshot({ path: testInfo.outputPath("login.png") });
+  }
+  await page.getByLabel("Email address").fill("admin@thehometownkart.test");
+  await page
+    .getByLabel("Password", { exact: true })
+    .fill("test-admin-password-123");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page).toHaveURL("/");
+}
+
+async function saveSettings(page) {
+  const saved = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/admin/settings") &&
+      response.request().method() === "PATCH",
+  );
+  await page.getByRole("button", { name: "Save changes" }).click();
+  expect((await saved).ok()).toBe(true);
+}
+
+test("admin can adjust or turn off winter snow across the site", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await signInAdmin(page);
+  await page.goto("/admin/settings");
+  const intensity = page.getByLabel("Snowfall intensity");
+  await expect(intensity).toHaveValue("moderate");
+  const snow = page.locator(".site-snow");
+  // Each crystal is drawn with a single stroke. Count them in the next frame.
+  const crystals = () =>
+    snow.evaluate(
+      (canvas) =>
+        new Promise((resolve) => {
+          const ctx = canvas.getContext("2d");
+          const stroke = ctx.stroke;
+          let count = 0;
+          ctx.stroke = function (...args) {
+            if (++count === 1)
+              requestAnimationFrame(() => {
+                ctx.stroke = stroke;
+                resolve(count);
+              });
+            stroke.apply(this, args);
+          };
+        }),
+    );
+  const normal = await crystals();
+  for (const level of ["light", "heavy", "off", "moderate"]) {
+    await intensity.selectOption(level);
+    const refreshed = page.waitForResponse(
+      (response) => response.url().endsWith("/api/settings") && response.ok(),
+    );
+    await saveSettings(page);
+    expect((await (await refreshed).json()).snowfallIntensity).toBe(level);
+    if (level === "off") {
+      await expect(snow).toHaveCount(0);
+      await expect(page.locator(".snow-control")).toHaveCount(0);
+      await expect(page.locator("html")).toHaveAttribute(
+        "data-theme",
+        "winter",
+      );
+      continue;
+    }
+    if (level === "light") await expect.poll(crystals).toBeLessThan(normal);
+    if (level === "heavy") await expect.poll(crystals).toBeGreaterThan(normal);
+    if (level === "moderate") await expect.poll(crystals).toBe(normal);
+  }
+});
+
+test("homepage features follow the saved rotation settings", async ({
+  page,
+}) => {
+  await signInAdmin(page);
+  for (const mode of ["on", "off"]) {
+    await page.goto("/admin/settings");
+    await page.getByLabel("Homepage feature rotation").selectOption(mode);
+    await page.getByLabel("Seconds per feature").fill("2");
+    await saveSettings(page);
+    await page.goto("/");
+    const hero = page.locator(".hero");
+    await expect(hero).toHaveAttribute("data-slide", "0");
+    if (mode === "on") {
+      await expect(hero).toHaveAttribute("data-slide", "1", { timeout: 4500 });
+    } else {
+      await page.clock.install();
+      await page.clock.fastForward(7000);
+      await expect(hero).toHaveAttribute("data-slide", "0");
+      await hero.getByRole("button", { name: "Next" }).click();
+      await expect(hero).toHaveAttribute("data-slide", "1");
+    }
+  }
+});
 
 for (const [role, path] of [
   ["admin", "/admin/shops"],
@@ -27,13 +131,13 @@ for (const [role, path] of [
     const inbox = [item(1)];
     const requests = [];
     await page.clock.install();
-    // Observe real Web Audio playback without replacing the audio graph.
+    // Observe calls to the device speech engine, including the exact words.
     await page.addInitScript(() => {
-      window.chimes = 0;
-      const start = OscillatorNode.prototype.start;
-      OscillatorNode.prototype.start = function (...args) {
-        start.apply(this, args);
-        if (this.context.state === "running") window.chimes++;
+      window.spoken = [];
+      const speak = speechSynthesis.speak.bind(speechSynthesis);
+      speechSynthesis.speak = (utterance) => {
+        window.spoken.push(utterance.text);
+        speak(utterance);
       };
     });
     await page.route("**/api/**", async (route) => {
@@ -49,25 +153,51 @@ for (const [role, path] of [
       if (pathname.endsWith("/shops/mine")) body = { shop };
       await route.fulfill({ json: body });
     });
-    const count = () => page.evaluate(() => window.chimes);
+    const count = () => page.evaluate(() => window.spoken.length);
     const bell = page.locator('header a[href="/notifications"]');
     await page.goto(path);
     await expect(bell).toHaveText("1");
     await page.getByRole("heading", { level: 1 }).first().click();
     expect(await count()).toBe(0);
-    inbox.unshift(item(2));
+    inbox.unshift({
+      ...item(2),
+      ...(role === "customer"
+        ? { type: "ORDER_STATUS", orderStatus: "READY_FOR_PICKUP" }
+        : { type: "NEW_ORDER" }),
+    });
     await page.clock.fastForward(16000);
     await expect(bell).toHaveText("2");
     await expect.poll(count).toBe(1);
+    expect(await page.evaluate(() => window.spoken[0])).toBe(
+      role === "customer" ? "Order ready for pickup." : "New order received.",
+    );
     await page.clock.fastForward(16000);
     inbox.shift();
     await page.clock.fastForward(16000);
     await expect(bell).toHaveText("1");
     expect(await count()).toBe(1);
+    if (role === "customer") {
+      inbox.unshift({
+        ...item(3),
+        type: "ORDER_STATUS",
+        orderStatus: "PREPARING",
+      });
+      await page.clock.fastForward(16000);
+      await expect.poll(count).toBe(2);
+      expect(await page.evaluate(() => window.spoken[1])).toBe(
+        "Order accepted and being prepared.",
+      );
+      inbox.shift();
+      await page.clock.fastForward(16000);
+      await expect(bell).toHaveText("1");
+    }
     if (role === "shopkeeper") {
       requests.unshift(item(3));
       await page.clock.fastForward(16000);
       await expect.poll(count).toBe(2);
+      expect(await page.evaluate(() => window.spoken[1])).toBe(
+        "New product request.",
+      );
     }
     await bell.click();
     const dropdown = page.getByRole("dialog", { name: "Notifications" });
@@ -99,6 +229,8 @@ for (const [role, path] of [
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-pressed", "true");
     await expect.poll(count).toBe(1);
+    await page.getByRole("button", { name: "Test voice" }).click();
+    await expect.poll(count).toBe(2);
   });
 }
 
@@ -238,10 +370,12 @@ test("Hindi shopkeeper queue preserves order data and sends status codes in Engl
   await expect(
     page.getByRole("heading", { name: "Fresh Local Store" }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "स्वीकार करें", exact: true }).click();
-  await expect.poll(() => submitted?.status).toBe("ACCEPTED");
+  await page
+    .getByRole("button", { name: "स्वीकार करें और तैयारी शुरू करें", exact: true })
+    .click();
+  await expect.poll(() => submitted?.status).toBe("PREPARING");
   await expect(
-    page.getByRole("button", { name: "तैयारी शुरू करें", exact: true }),
+    page.getByRole("button", { name: "लेने के लिए तैयार करें", exact: true }),
   ).toBeVisible();
 });
 
@@ -297,24 +431,30 @@ test("winter snow moves, can be paused and respects reduced motion", async ({
   await page.goto("/");
   await expect(page.locator(".service-nav")).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "winter");
-  const snow = page.locator(".scene-snow");
-  const backgroundSnow = page.locator(".ambient-snow");
-  await expect(backgroundSnow).toBeVisible();
+  const snow = page.locator(".site-snow");
   await expect(snow).toBeVisible();
   await page.locator(".winter-scene img").evaluate((img) => img.decode());
   const frame = () => snow.evaluate((el) => el.toDataURL());
   const first = await frame();
   await expect.poll(async () => (await frame()) !== first).toBe(true);
   await page.screenshot({ path: "../artifacts/winter-home.png" });
-  // Check the rendered sky separately so white cards cannot pass as snow.
-  const sky = await page.screenshot({
-    style: "main, header, footer, .mobile-nav { visibility: hidden; }",
-  });
-  const { channels } = await sharp(sky).stats();
-  expect(channels[1].mean).toBeLessThan(120);
-  expect(channels[1].max).toBeGreaterThan(200);
+  await expect(page.locator(".home-stores .empty")).toHaveCount(0);
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(page.locator(".hero a")).toHaveAttribute(
+    "href",
+    "/?service=barbers",
+  );
+  await expect(snow).toBeVisible();
+  await page.getByRole("button", { name: "Previous", exact: true }).click();
+  await expect(snow).toBeVisible();
   for (const width of [320, 360, 390, 700, 768, 1061, 1180]) {
     await page.setViewportSize({ width, height: 800 });
+    expect(await snow.boundingBox()).toEqual({
+      x: 0,
+      y: 0,
+      width,
+      height: 800,
+    });
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
@@ -328,14 +468,93 @@ test("winter snow moves, can be paused and respects reduced motion", async ({
       await page.screenshot({ path: "../artifacts/winter-mobile.png" });
   }
   await page.getByRole("button", { name: "Pause snowfall" }).click();
-  await expect(backgroundSnow).toHaveCount(0);
   await expect(snow).toHaveCount(0);
   await page.reload();
   await page.getByRole("button", { name: "Start snowfall" }).click();
   await expect(snow).toBeVisible();
+  await page.goto("/shops");
+  await expect(snow).toBeVisible();
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(snow).toHaveCount(0);
-  await expect(backgroundSnow).toHaveCount(0);
+});
+test("homepage switches between stores, classes and nearby barbers", async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route("**/api/class-sessions?*", (route) => {
+    const filter = new URL(route.request().url()).searchParams.get(
+      "discipline",
+    );
+    const items =
+      filter === "YOGA"
+        ? []
+        : [
+            {
+              _id: "class1",
+              title: "Morning fitness",
+              discipline: "GYM",
+              capacity: 10,
+              reservedSeats: 3,
+              startsAt: "2027-01-08T04:30:00Z",
+              endsAt: "2027-01-08T05:30:00Z",
+            },
+          ];
+    return route.fulfill({ json: { items, pages: 1 } });
+  });
+  await page.route("**/api/shops?*", (route) => {
+    const barber =
+      new URL(route.request().url()).searchParams.get("businessType") ===
+      "BARBER";
+    const items = barber
+      ? [
+          {
+            _id: "barber",
+            slug: "local-barber",
+            businessType: "BARBER",
+            name: "Local Barber",
+            neighborhood: "Baner",
+            city: "Pune",
+          },
+        ]
+      : [];
+    return route.fulfill({ json: { items, pages: 1 } });
+  });
+  await page.goto("/");
+  const services = page.locator(".service-links");
+  await services.getByText("Classes", { exact: true }).click();
+  await expect(page).toHaveURL("/?service=classes");
+  await expect(page.locator(".hero h1")).toContainText("Online classes");
+  await expect(page.locator(".class-card")).toContainText("Morning fitness");
+  await expect(
+    page.getByRole("link", { name: "Sign in to book" }),
+  ).toHaveAttribute("href", "/login");
+  await page.screenshot({ path: testInfo.outputPath("classes.png") });
+  await page.getByRole("button", { name: "Yoga" }).click();
+  await expect(page.locator(".home-stores .service-empty")).toHaveText(
+    "No upcoming classes yet",
+  );
+  await expect(page.locator(".home-stores .panel")).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath("empty.png") });
+  await services.getByText("Barber appointments").click();
+  await expect(page).toHaveURL("/?service=barbers");
+  await expect(page.locator(".hero h1")).toContainText("Find a barber");
+  await expect(page.locator(".store-card")).toHaveAttribute(
+    "href",
+    "/shop/local-barber",
+  );
+  await page.screenshot({ path: testInfo.outputPath("barbers.png") });
+  await page.route("**/api/shops?*", (route) =>
+    route.fulfill({ json: { items: [], pages: 1 } }),
+  );
+  await page.reload();
+  await expect(page.locator(".service-empty")).toHaveText(
+    "No barbers available nearby",
+  );
+  await services.getByText("Stores", { exact: true }).click();
+  await expect(page.locator(".browse-categories")).toBeVisible();
+  await expect(page.locator(".service-empty")).toHaveText(
+    "No participating stores here yet",
+  );
 });
 test("new password and language work in a fresh browser", async ({
   page,
@@ -366,7 +585,9 @@ test("new password and language work in a fresh browser", async ({
     await next.getByLabel("Email address").fill(email);
     await next.getByLabel("Password", { exact: true }).fill("0456");
     await next.getByRole("button", { name: "Sign in" }).click();
+    await expect(next).toHaveURL("/");
     await expect(next.locator("html")).toHaveAttribute("lang", "hi");
+    await next.locator('.nav-account[href="/account"]').click();
     await expect(next.getByRole("link", { name: "पासवर्ड बदलें" })).toBeVisible();
   } finally {
     await next.close();
@@ -375,14 +596,17 @@ test("new password and language work in a fresh browser", async ({
 
 test("admin can switch the whole site between winter and classic", async ({
   page,
-}) => {
-  await page.goto("/login");
-  await page.getByLabel("Email address").fill("admin@thehometownkart.test");
-  await page
-    .getByLabel("Password", { exact: true })
-    .fill("test-admin-password-123");
-  await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page).toHaveURL(/\/account$/);
+}, testInfo) => {
+  await signInAdmin(page, testInfo);
+  await page.getByRole("link", { name: "Dashboard", exact: true }).click();
+  await expect(page.locator(".metric").first()).toHaveCSS(
+    "background-color",
+    /rgba\(255, 255, 255, 0\.0/,
+  );
+  await page.screenshot({
+    path: testInfo.outputPath("admin.png"),
+    fullPage: true,
+  });
   await page.goto("/admin/settings");
   await expect(
     page.getByRole("link", { name: "Change password" }),
@@ -412,7 +636,7 @@ test("admin can change a long password to a four-digit PIN and sign back in", as
     await tab.getByLabel("Email address").fill("admin@thehometownkart.test");
     await tab.getByLabel("Password", { exact: true }).fill(password);
     await tab.getByRole("button", { name: "Sign in" }).click();
-    await expect(tab).toHaveURL(/\/account$/);
+    await expect(tab).toHaveURL("/");
   }
   async function change(current, next) {
     await page.goto("/account/password");

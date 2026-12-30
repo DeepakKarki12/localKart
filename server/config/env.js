@@ -1,4 +1,5 @@
 import dotenv from "dotenv";
+import mongoose from "mongoose";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 dotenv.config({
@@ -12,6 +13,7 @@ const schema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(5000),
   CLIENT_URL: z.url().default("http://localhost:5173"),
   MONGODB_URI: z.string().min(1),
+  MONGODB_EXPECTED_DATABASE: z.string().min(1).optional(),
   JWT_SECRET: z.string().min(32),
   PICKUP_ENCRYPTION_SECRET: z.preprocess(
     (value) => (value === "" ? undefined : value),
@@ -26,6 +28,16 @@ const schema = z.object({
     .default("false")
     .transform((value) => value === "true"),
 });
-export function readEnv() {
-  return schema.parse(process.env);
+export function readEnv(source = process.env) {
+  const env = schema.parse(source);
+  if (env.MONGODB_EXPECTED_DATABASE) {
+    // The driver resolves the database name without opening a connection.
+    const client = new mongoose.mongo.MongoClient(env.MONGODB_URI);
+    if (client.db().databaseName !== env.MONGODB_EXPECTED_DATABASE) {
+      const error = new Error("MONGODB_URI must select MONGODB_EXPECTED_DATABASE.");
+      error.publicMessage = error.message;
+      throw error;
+    }
+  }
+  return env;
 }

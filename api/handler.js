@@ -24,7 +24,11 @@ export default async function handler(req, res) {
   try {
     startup ??= initialize().catch(error => {
       startup = undefined;
-      console.error("API initialization failed:", error.name);
+      // Only report schema field names and rule codes. Values can contain secrets.
+      const details = error.name === "ZodError"
+        ? error.issues.map(issue => `${issue.path.join(".")} (${issue.code})`).join(", ")
+        : "";
+      console.error("API initialization failed:", error.name, details);
       throw error;
     });
     app = await startup;

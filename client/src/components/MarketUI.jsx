@@ -11,9 +11,33 @@ import { Archive, ArchiveRestore } from "lucide-react";
 export const useData = (key, url, options = {}) =>
   useQuery({
     queryKey: Array.isArray(key) ? key : [key, url],
-    queryFn: async () => (await api.get(url)).data,
+    queryFn: async ({ signal }) => (await api.get(url, { signal })).data,
+    retry: (failures, error) =>
+      failures < 1 && (!error.response || error.response.status >= 500),
     ...options,
   });
+
+export function useStorefront(slug) {
+  return useData(
+    ["storefront", slug],
+    `/shops/${encodeURIComponent(slug || "")}?storefront=1`,
+    { enabled: !!slug },
+  );
+}
+
+export function useCatalogSearch(input) {
+  const [search, setSearch] = useState(input);
+  const [page, setPage] = useState(1);
+  useEffect(() => {
+    if (search === input) return;
+    const timer = setTimeout(() => {
+      setSearch(input);
+      setPage(1);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [input, search]);
+  return { search, page, setPage };
+}
 export function useAction() {
   const cache = useQueryClient();
   const { notify } = useCommerce();
@@ -102,11 +126,11 @@ export function Pagination({ data, page, setPage }) {
     </div>
   ) : null;
 }
-export function Status({ value }) {
+export function Status({ value, children }) {
   const { t } = useLanguage();
   return (
     <span className={`badge badge-${String(value).toLowerCase()}`}>
-      {t(String(value).replaceAll("_", " "))}
+      {children || t(String(value).replaceAll("_", " "))}
     </span>
   );
 }
@@ -233,6 +257,7 @@ export function Form({
                 type={field.type || "text"}
                 step={field.step}
                 min={field.min}
+                max={field.max}
                 placeholder={t(field.placeholder)}
                 {...register(
                   field.name,

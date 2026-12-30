@@ -47,6 +47,11 @@ export const Shop = mongoose.model(
       neighborhood: String,
       pinCode: String,
       phone: String,
+      phoneVisibility: {
+        type: String,
+        enum: ["PUBLIC", "AFTER_ORDER"],
+        default: "PUBLIC",
+      },
       businessDetails: String,
       coordinates: { lat: Number, lng: Number },
       image,
@@ -236,7 +241,9 @@ export const Notification = mongoose.model(
       read: { type: Boolean, default: false },
     },
     { timestamps: true },
-  ).index({ recipientId: 1, createdAt: -1 }),
+  )
+    .index({ recipientId: 1, createdAt: -1 })
+    .index({ recipientId: 1, read: 1, createdAt: -1, _id: -1 }),
 );
 export const Subscription = mongoose.model(
   "Subscription",
@@ -279,6 +286,7 @@ export const SecurityEvent = mongoose.model(
     },
   }).index({ createdAt: -1 }),
 );
+export const snowfallLevels = ["off", "light", "moderate", "heavy"];
 export const PlatformSettings = mongoose.model(
   "PlatformSettings",
   new Schema({
@@ -286,6 +294,9 @@ export const PlatformSettings = mongoose.model(
     supportEmail: { type: String, default: "support@example.com" },
     platformFeeBps: { type: Number, default: 0 },
     theme: { type: String, enum: ["winter", "classic"], default: "winter" },
+    snowfallIntensity: { type: String, enum: snowfallLevels, default: "moderate" },
+    highlightsAutoplay: { type: Boolean, default: true },
+    highlightSeconds: { type: Number, default: 6, min: 2, max: 60 },
     notice: String,
   }),
 );

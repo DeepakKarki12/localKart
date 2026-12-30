@@ -12,8 +12,9 @@ import { hashCode, encryptCode } from "./crypto.js";
 import { orderNotifications } from "./notifications.js";
 import { audit } from "./audit.js";
 export const transitions = {
-  PENDING: ["ACCEPTED", "REJECTED", "CANCELLED"],
-  ACCEPTED: ["PREPARING", "CANCELLED"],
+  // Older clients and existing orders can still use the separate ACCEPTED state.
+  PENDING: ["ACCEPTED", "PREPARING", "REJECTED", "CANCELLED"],
+  ACCEPTED: ["PREPARING", "READY_FOR_PICKUP", "OUT_FOR_DELIVERY", "CANCELLED"],
   PREPARING: ["READY_FOR_PICKUP", "OUT_FOR_DELIVERY", "CANCELLED"],
   READY_FOR_PICKUP: ["COMPLETED", "CANCELLED"],
   OUT_FOR_DELIVERY: ["COMPLETED", "CANCELLED"],
@@ -54,13 +55,21 @@ export async function createOrder(
     }
     if (values.fulfillmentMethod === "pickup" && !shop.pickupEnabled)
       fail(400, "Pickup is not available.");
+    const products = await Product.find({
+      _id: mongoose.trusted({
+        $in: values.items.map((item) => item.productId),
+      }),
+      shopId: shop._id,
+      active: true,
+    })
+      .select(
+        "name unit price availabilityStatus inventoryTrackingEnabled stockQuantity",
+      )
+      .session(session);
+    const byId = new Map(products.map((product) => [product.id, product]));
     const items = [];
     for (const item of values.items) {
-      const product = await Product.findOne({
-        _id: item.productId,
-        shopId: shop._id,
-        active: true,
-      }).session(session);
+      const product = byId.get(item.productId.toLowerCase());
       if (!product || product.availabilityStatus === "OUT_OF_STOCK")
         fail(409, "A product is unavailable. Refresh your cart.");
       if (
@@ -76,13 +85,6 @@ export async function createOrder(
         quantity: item.quantity,
         inventoryTracked: product.inventoryTrackingEnabled,
       });
-      // All products are written so concurrent edits, archiving and price changes conflict.
-      if (!preview) {
-        if (product.inventoryTrackingEnabled)
-          product.stockQuantity -= item.quantity;
-        product.revision += 1;
-        await product.save({ session });
-      }
     }
     const subtotal = items.reduce(
       (sum, item) => sum + item.price * item.quantity,
@@ -110,9 +112,6 @@ export async function createOrder(
         fail(400, "Choose cash on delivery.");
     } else if (values.paymentMethod !== "PAY_AT_STORE")
       fail(400, "Choose pay at store for pickup.");
-    const settings = await PlatformSettings.findOne({
-      key: "platform",
-    }).session(session);
     if (
       !preview &&
       values.expectedTotalAmount != null &&
@@ -131,6 +130,25 @@ export async function createOrder(
       };
       return;
     }
+    // Touch every product in this transaction so concurrent price or stock
+    // edits still conflict, including for products without inventory tracking.
+    await Product.bulkWrite(
+      items.map((item) => ({
+        updateOne: {
+          filter: { _id: item.productId },
+          update: {
+            $inc: {
+              revision: 1,
+              ...(item.inventoryTracked && { stockQuantity: -item.quantity }),
+            },
+          },
+        },
+      })),
+      { session },
+    );
+    const settings = await PlatformSettings.findOne({
+      key: "platform",
+    }).session(session);
     const pickupCode = String(crypto.randomInt(100000, 1000000));
     [order] = await Order.create(
       [
@@ -169,7 +187,7 @@ export async function createOrder(
       ],
       { session },
     );
-    await orderNotifications(order, session, true);
+    await orderNotifications(order, shop.ownerId, session, true);
   });
   return order;
 }
@@ -236,7 +254,7 @@ export async function changeOrder(user, orderId, status, reason, code, secret) {
       at: new Date(),
     });
     await order.save({ session });
-    await orderNotifications(order, session);
+    await orderNotifications(order, shop.ownerId, session);
     if (user.role === "admin")
       await audit(user, "ORDER_CORRECTION", order, { status, reason }, session);
   });

@@ -59,13 +59,14 @@ export function AuthPage({ register = false }) {
   };
   if (loading) return <Loading />;
   if (user) {
-    const destination =
-      user.role === "shopkeeper"
-        ? "/shopkeeper"
-        : owner && user.role === "customer"
-          ? "/apply"
-          : "/account";
-    return <Navigate to={destination} replace />;
+    if (owner && user.role === "customer")
+      return <Navigate to="/apply" replace />;
+    return (
+      <Navigate
+        to={register && user.role === "customer" ? "/account" : "/"}
+        replace
+      />
+    );
   }
   async function submit(values) {
     setError("");

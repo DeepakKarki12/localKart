@@ -5,6 +5,15 @@ import { useAuth } from "../../context/AuthContext";
 import { useCommerce } from "../../context/CommerceContext";
 import { Form, PageHeading } from "../../components/MarketUI";
 import { api } from "../../services/api";
+export const phoneVisibilityField = {
+  name: "phoneVisibility",
+  label: "Who can see your number?",
+  type: "select",
+  options: [
+    { value: "PUBLIC", label: "Everyone" },
+    { value: "AFTER_ORDER", label: "Only customers with an order or booking" },
+  ],
+};
 export const applicationFields = [
   { name: "name", label: "Shop name" },
   {
@@ -23,6 +32,7 @@ export const applicationFields = [
     placeholder: "Groceries, pharmacy, stationery…",
   },
   { name: "phone", label: "Shop mobile number", type: "tel" },
+  phoneVisibilityField,
   { name: "address", label: "Street address", wide: true },
   { name: "city", label: "City" },
   { name: "neighborhood", label: "Neighborhood" },
@@ -41,6 +51,7 @@ export const applicationFields = [
 ];
 export const applicationSchema = z.object({
   businessType: z.enum(["RETAIL", "CLASSES", "BARBER"]),
+  phoneVisibility: z.enum(["PUBLIC", "AFTER_ORDER"]),
   name: z.string().trim().min(2).max(300),
   category: z.string().min(2).max(300),
   phone: z
@@ -113,6 +124,7 @@ export function Application() {
                   name: "",
                   category: "",
                   phone: user.phone,
+                  phoneVisibility: "PUBLIC",
                   address: "",
                   city: "",
                   neighborhood: "",

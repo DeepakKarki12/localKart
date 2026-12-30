@@ -4,6 +4,32 @@ import { useQueryClient } from "@tanstack/react-query";
 import { getAccessToken, api } from "../services/api";
 import { useAuth } from "../context/AuthContext";
 import { useCommerce } from "../context/CommerceContext";
+const orderQueries = new Set([
+  "order",
+  "my-orders",
+  "shop-orders",
+  "admin-orders",
+  "shop-analytics",
+  "admin-dashboard",
+  "sidebar-pending-orders",
+  "notifications",
+  "unread-notifications",
+  "cart-stock",
+  "storefront",
+  "products",
+  "product-search",
+  "product-detail",
+  "manage-products",
+  "admin-products",
+  "audit",
+]);
+
+export function refreshOrders(cache) {
+  return cache.invalidateQueries({
+    predicate: ({ queryKey }) => orderQueries.has(queryKey[0]),
+  });
+}
+
 export function useLiveOrders() {
   const { user, passwordChanges } = useAuth();
   const cache = useQueryClient();
@@ -17,7 +43,7 @@ export function useLiveOrders() {
       reconnectionAttempts: 5,
     });
     socket.on("orders:changed", () => {
-      cache.invalidateQueries();
+      refreshOrders(cache);
       notify("An order has been updated.");
     });
     socket.on("bookings:changed", () => cache.invalidateQueries());

@@ -1,7 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import { api } from "../services/api";
-import hindi from "./hi";
 
 const LanguageContext = createContext(null);
 const statuses = {
@@ -34,14 +33,13 @@ const statuses = {
   DELIVERY: "होम डिलीवरी",
 };
 export const LANGUAGE_KEY = "lc-language";
-export function translate(language, text, values = {}) {
+function translate(dictionary, text, values = {}) {
   if (typeof text !== "string") return text;
-  const result =
-    language === "hi"
-      ? hindi[text.trim()] ||
-        statuses[text.trim().toUpperCase().replaceAll(" ", "_")] ||
-        text
-      : text;
+  const result = dictionary
+    ? dictionary[text.trim()] ||
+      statuses[text.trim().toUpperCase().replaceAll(" ", "_")] ||
+      text
+    : text;
   return result.replace(/\{(\w+)\}/g, (match, key) => values[key] ?? match);
 }
 
@@ -49,6 +47,7 @@ export function LanguageProvider({ children }) {
   const { user } = useAuth();
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(false);
+  const [hindi, setHindi] = useState(null);
   const [language, setLanguage] = useState(() => {
     try {
       return localStorage.getItem(LANGUAGE_KEY) === "hi" ? "hi" : "en";
@@ -60,6 +59,12 @@ export function LanguageProvider({ children }) {
     if (user?.language) setLanguage(user.language);
     setSaveError(false);
   }, [user?.id, user?.language]);
+  useEffect(() => {
+    if (language !== "hi" || hindi) return;
+    import("./hi")
+      .then(({ default: dictionary }) => setHindi(dictionary))
+      .catch(() => setSaveError(true));
+  }, [language, hindi]);
   useEffect(() => {
     document.documentElement.lang = language;
     try {
@@ -87,9 +92,10 @@ export function LanguageProvider({ children }) {
           setSaving(false);
         }
       },
-      t: (text, values) => translate(language, text, values),
+      t: (text, values) =>
+        translate(language === "hi" ? hindi : null, text, values),
     }),
-    [language, user, saving, saveError],
+    [language, user, saving, saveError, hindi],
   );
   return (
     <LanguageContext.Provider value={value}>
