@@ -6,10 +6,17 @@ import { verificationReturnTo } from "../../shared/verification.js";
 
 const lifetime = 15 * 60_000;
 const hash = (token) => crypto.createHash("sha256").update(token).digest("hex");
+class MailDeliveryError extends Error {}
 
 export function verificationMailer(env) {
   return async ({ email, link, language }) => {
-    if (!env.RESEND_API_KEY) throw new Error("Missing mail configuration");
+    if (!env.RESEND_API_KEY)
+      throw new MailDeliveryError("RESEND_API_KEY is missing.");
+    if (env.RESEND_API_KEY.startsWith("RESEND_API_KEY="))
+      throw new MailDeliveryError(
+        "RESEND_API_KEY contains the variable assignment.",
+      );
+    const fromDomain = env.RESEND_FROM_DOMAIN ?? "thehometownkart.in";
     const hindi = language === "hi";
     const response = await fetch("https://api.resend.com/emails", {
       method: "POST",
@@ -19,7 +26,7 @@ export function verificationMailer(env) {
       },
       signal: AbortSignal.timeout(7000),
       body: JSON.stringify({
-        from: "TheHometownKart <accounts@thehometownkart.in>",
+        from: `TheHometownKart <accounts@${fromDomain}>`,
         reply_to: "support@thehometownkart.in",
         to: [email],
         subject: hindi
@@ -30,7 +37,19 @@ export function verificationMailer(env) {
           : `Verify your email by opening this link within 15 minutes.\n\n${link}\n\nIf you did not request this email, you can ignore it.`,
       }),
     });
-    if (!response.ok) throw new Error("Mail provider rejected message");
+    if (!response.ok) {
+      const body = await response.json().catch(() => null);
+      if (/not authorized to send emails from/i.test(body?.message || ""))
+        throw new MailDeliveryError(
+          `Resend HTTP ${response.status} (key cannot send from ${fromDomain}).`,
+        );
+      const reason = /domain.{0,120}not verified/i.test(body?.message || "")
+        ? "sender domain unverified"
+        : /^[a-z]{2,}(?:_[a-z]+){1,8}$/.test(body?.name || "")
+          ? body.name
+          : "request rejected";
+      throw new MailDeliveryError(`Resend HTTP ${response.status} (${reason}).`);
+    }
   };
 }
 
@@ -67,7 +86,7 @@ export async function sendVerification(user, email, next, env, sendMail) {
   link.hash = token;
   try {
     await sendMail({ email, link: link.href, language: user.language });
-  } catch {
+  } catch (error) {
     // A failed send must not overwrite a more recent request or a confirmation.
     await User.updateOne(
       { _id: user.id, "verification.hash": verification.hash },
@@ -75,7 +94,13 @@ export async function sendVerification(user, email, next, env, sendMail) {
         ? { $set: { verification: previous.verification } }
         : { $unset: { verification: 1 } },
     );
-    console.error("Verification email delivery failed.");
+    const reason =
+      error instanceof MailDeliveryError
+        ? error.message
+        : error?.name === "TimeoutError"
+          ? "Mail request timed out."
+          : "Mail transport failed.";
+    console.error("Verification email delivery failed.", reason);
     fail(503, "Email delivery is unavailable. Please try again later.");
   }
   await User.updateOne(
