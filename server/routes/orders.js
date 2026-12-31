@@ -4,7 +4,7 @@ import { z } from "zod";
 import rateLimit from "express-rate-limit";
 import { MongoRateLimitStore } from "../services/rate-limit-store.js";
 import { Order, Shop } from "../models/marketplace.js";
-import { authenticate, requireRole } from "../middleware/auth.js";
+import { authenticate, requireRole, requireVerifiedEmail } from "../middleware/auth.js";
 import { ownShop } from "../middleware/ownership.js";
 import { fail, objectId, paged } from "../utils/http.js";
 import { orderSchema } from "../validators/marketplace.js";
@@ -28,7 +28,7 @@ export function ordersRoutes(env) {
     );
     res.json({ quote });
   });
-  router.post("/orders", requireRole("customer"), async (req, res) => {
+  router.post("/orders", requireRole("customer"), requireVerifiedEmail, async (req, res) => {
     const values = orderSchema.parse(req.body);
     const key = z.string().min(16).max(100).parse(req.get("Idempotency-Key"));
     let order;

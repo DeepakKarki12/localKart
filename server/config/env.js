@@ -20,6 +20,7 @@ const schema = z.object({
     z.string().min(32).optional(),
   ),
   CLOUDINARY_CLOUD_NAME: z.string().optional(),
+  RESEND_API_KEY: z.string().optional(),
   CLOUDINARY_API_KEY: z.string().optional(),
   CLOUDINARY_API_SECRET: z.string().optional(),
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(3).default(0),

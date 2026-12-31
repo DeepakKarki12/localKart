@@ -10,6 +10,7 @@ import { useAuth } from "../../context/AuthContext";
 import { Button, Field, Loading, Notice } from "../../components/UI";
 import { MarketScene } from "../../components/Snowfall";
 import { errorMessage } from "../../services/api";
+import { verificationReturnTo } from "../../../../shared/verification.js";
 const loginSchema = z.object({
   email: z.email("Enter a valid email address."),
   password: z.string().min(1, "Enter your password."),
@@ -21,11 +22,15 @@ const registerSchema = loginSchema.extend({
     .regex(/^[6-9]\d{9}$/, "Enter a valid 10-digit Indian mobile number."),
   password: z.string().regex(/^\d{4}$/, "Use exactly 4 digits."),
 });
-export function AuthPage({ register = false }) {
+export function AuthPage({ register = false, confirming = false }) {
   const { t, language } = useLanguage();
   const { user, loading, authenticate } = useAuth();
   const [params] = useSearchParams();
   const owner = params.get("shopkeeper") === "1";
+  const next = verificationReturnTo(
+    params.get("next"),
+    owner ? "/apply" : register ? "/account" : "/",
+  );
   const [visible, setVisible] = useState(false);
   const [error, setError] = useState("");
   const [emailFocused, setEmailFocused] = useState(false);
@@ -59,11 +64,13 @@ export function AuthPage({ register = false }) {
   };
   if (loading) return <Loading />;
   if (user) {
-    if (owner && user.role === "customer")
-      return <Navigate to="/apply" replace />;
     return (
       <Navigate
-        to={register && user.role === "customer" ? "/account" : "/"}
+        to={
+          register && !user.emailVerified
+            ? "/verify-email?next=" + encodeURIComponent(next)
+            : next
+        }
         replace
       />
     );
@@ -73,7 +80,7 @@ export function AuthPage({ register = false }) {
     try {
       await authenticate(
         register ? "register" : "login",
-        register ? { ...values, language } : values,
+        register ? { ...values, language, next } : values,
       );
     } catch (err) {
       setError(errorMessage(err));
@@ -95,7 +102,11 @@ export function AuthPage({ register = false }) {
                 register ? "Create your account" : "Sign in to TheHometownKart",
               )}
         </h1>
-        {owner ? (
+        {confirming ? (
+          <p>
+            {t("Sign in to the account that requested this verification link.")}
+          </p>
+        ) : owner ? (
           <p>{t("Sign in to manage your store or finish your application.")}</p>
         ) : (
           <Link className="owner-entry" to="/apply">
@@ -208,21 +219,23 @@ export function AuthPage({ register = false }) {
             <ArrowRight size={17} />
           </Button>
         </form>
-        <p className="auth-switch">
-          <T>
-            {register
-              ? "Already part of the neighborhood?"
-              : "New to TheHometownKart?"}
-          </T>{" "}
-          <Link
-            to={
-              (register ? "/login" : "/register") +
-              (owner ? "?shopkeeper=1" : "")
-            }
-          >
-            <T>{register ? "Sign in" : "Create an account"}</T>
-          </Link>
-        </p>
+        {!confirming && (
+          <p className="auth-switch">
+            <T>
+              {register
+                ? "Already part of the neighborhood?"
+                : "New to TheHometownKart?"}
+            </T>{" "}
+            <Link
+              to={
+                (register ? "/login" : "/register") +
+                (params.size ? "?" + params.toString() : "")
+              }
+            >
+              <T>{register ? "Sign in" : "Create an account"}</T>
+            </Link>
+          </p>
+        )}
       </div>
     </section>
   );

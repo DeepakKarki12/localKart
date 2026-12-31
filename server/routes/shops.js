@@ -11,7 +11,7 @@ import {
   Order,
 } from "../models/marketplace.js";
 import { User } from "../models/User.js";
-import { authenticate, requireRole } from "../middleware/auth.js";
+import { authenticate, requireRole, requireVerifiedEmail } from "../middleware/auth.js";
 import { ownShop, publicShop } from "../middleware/ownership.js";
 import {
   applicationSchema,
@@ -20,13 +20,14 @@ import {
   productSchema,
   id,
 } from "../validators/marketplace.js";
-import { fail, objectId, paged, slugify, escaped } from "../utils/http.js";
+import { fail, objectId, paged, pagination, slugify, escaped } from "../utils/http.js";
 import { audit } from "../services/audit.js";
 import { z } from "zod";
 import { ClassSession, BarberTicket } from "../models/bookings.js";
 export const liveShopFilter = { approvalStatus: "APPROVED", active: true };
 // Shops created before business types were added are retail stores.
 const retailType = mongoose.trusted({ $in: ["RETAIL", null] });
+const cardFields = "name slug category businessType image.thumbnailUrl neighborhood city coordinates openingHours temporarilyClosed pickupEnabled deliveryEnabled preparationMinutes";
 
 function publicDetails(shop) {
   const value = shop.toObject();
@@ -59,6 +60,7 @@ export function shopsRoutes(env) {
     "/shops/apply",
     auth,
     requireRole("customer", "shopkeeper"),
+    requireVerifiedEmail,
     async (req, res) => {
       const values = applicationSchema.parse(req.body);
       let shop;
@@ -142,12 +144,26 @@ export function shopsRoutes(env) {
         escaped(String(req.query.category).slice(0, 100)),
         "i",
       );
-    const result = await paged(Shop, filter, req.query, {
-      select:
-        req.query.view === "cards"
-          ? "name slug category businessType image.thumbnailUrl neighborhood city coordinates openingHours temporarilyClosed pickupEnabled deliveryEnabled preparationMinutes"
-          : "-businessDetails",
-    });
+    let result;
+    if (req.query.view === "preview") {
+      const { limit, skip } = pagination(req.query);
+      const items = await Shop.find(filter)
+        .select(cardFields)
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit);
+      result = { items };
+    } else {
+      result = await paged(Shop, filter, req.query, {
+        select: req.query.view === "cards" ? cardFields : "-businessDetails",
+      });
+    }
+    if (["cards", "preview"].includes(req.query.view)) {
+      // Only cache the public projection. Quota headers belong to one visitor.
+      res.removeHeader("RateLimit");
+      res.removeHeader("RateLimit-Policy");
+      res.set("Vercel-CDN-Cache-Control", "public, s-maxage=15");
+    }
     result.items = result.items.map(publicDetails);
     res.json(result);
   });

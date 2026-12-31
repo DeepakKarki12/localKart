@@ -44,3 +44,13 @@ export const requireRole =
       : res
           .status(403)
           .json({ message: "You do not have access to this resource." });
+
+export function requireVerifiedEmail(req, res, next) {
+  if (req.user.emailVerifiedAt) return next();
+  res
+    .status(403)
+    .json({
+      code: "EMAIL_VERIFICATION_REQUIRED",
+      message: "Verify your email to continue.",
+    });
+}

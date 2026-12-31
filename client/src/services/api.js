@@ -48,6 +48,7 @@ api.interceptors.response.use(
       !config.retried &&
       (!config.url.startsWith("/auth/") ||
         config.url === "/auth/me" ||
+        config.url.startsWith("/auth/verification") ||
         config.url === "/auth/password")
     ) {
       config.retried = true;

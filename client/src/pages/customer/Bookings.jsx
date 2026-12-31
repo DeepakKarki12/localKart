@@ -24,6 +24,7 @@ import { maxVisitAccuracyMetres } from "../../../../shared/location.js";
 import { useAuth } from "../../context/AuthContext";
 import { useLanguage } from "../../i18n/LanguageContext";
 import { dateTime } from "../../utils/format";
+import { VerificationLink } from "../../components/VerificationLink";
 
 const polling = { refetchInterval: 5000 };
 export function Classes({ preview = false }) {
@@ -129,9 +130,9 @@ export function ClassCard({ item }) {
       </p>
       <small>{t("India time · Online session")}</small>
       {!user ? (
-        <Link className="button" to="/login">
-          {t("Sign in to book")}
-        </Link>
+        <VerificationLink guest />
+      ) : user.role === "customer" && !user.emailVerified ? (
+        <VerificationLink />
       ) : user.role === "customer" ? (
         <Button
           disabled={!left}
@@ -378,9 +379,9 @@ export function ServiceStore({ shop }) {
               </p>
             )}
             {!user ? (
-              <Link className="button" to="/login">
-                {t("Sign in to book")}
-              </Link>
+              <VerificationLink guest />
+            ) : user.role === "customer" && !user.emailVerified ? (
+              <VerificationLink />
             ) : user.role === "customer" ? (
               <>
                 <Button

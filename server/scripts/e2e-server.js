@@ -10,6 +10,7 @@ import { connectDatabase } from "../config/database.js";
 import { createApp } from "../app.js";
 import { attachSockets } from "../sockets/index.js";
 import { User } from "../models/User.js";
+import express from "express";
 const mongo = await MongoMemoryReplSet.create({
   replSet: {
     count: 1,
@@ -31,8 +32,16 @@ const env = {
   CLIENT_URL: "http://127.0.0.1:5179",
   NODE_ENV: "test",
 };
-const app = createApp(env);
-const server = createServer(app);
+const mailbox = new Map();
+const app = createApp(env, { sendMail: async ({ email, link }) => { mailbox.set(email, link); } });
+// Only this loopback test server has a mailbox.
+const fixture = express();
+fixture.get("/api/test-mailbox", (req, res) => {
+  const link = mailbox.get(req.query.email);
+  res.status(link ? 200 : 404).json({ link });
+});
+fixture.use(app);
+const server = createServer(fixture);
 const io = attachSockets(server, app, env);
 await new Promise((resolve) => server.listen(5109, "127.0.0.1", resolve));
 process.env.API_PROXY_TARGET = "http://127.0.0.1:5109";

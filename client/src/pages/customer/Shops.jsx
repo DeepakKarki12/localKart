@@ -1,6 +1,8 @@
 import { useLanguage } from "../../i18n/LanguageContext";
 import { T } from "../../i18n/LanguageContext";
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { shopDirectoryQuery } from "../../services/shopDirectory";
 import { Link, useSearchParams } from "react-router-dom";
 import { Store, ArrowRight, MapPin, X } from "lucide-react";
 import { useCommerce } from "../../context/CommerceContext";
@@ -89,23 +91,16 @@ export function Shops({ preview = false, businessType = "RETAIL" }) {
   const [input, setInput] = useState("");
   const { search, page, setPage } = useCatalogSearch(input);
   const [routeParams] = useSearchParams();
-  const params = new URLSearchParams({
-    businessType,
-    view: "cards",
-    page,
-    limit: preview ? 3 : 12,
-    ...(location.pinCode
-      ? { pinCode: location.pinCode }
-      : location.city
-        ? { city: location.city }
-        : {}),
-    ...(location.neighborhood ? { neighborhood: location.neighborhood } : {}),
-    ...(search ? { search } : {}),
-    ...(routeParams.get("category")
-      ? { category: routeParams.get("category") }
-      : {}),
-  });
-  const query = useData(["shops", params.toString()], `/shops?${params}`);
+  const query = useQuery(
+    shopDirectoryQuery({
+      businessType,
+      preview,
+      page,
+      location,
+      search,
+      category: routeParams.get("category"),
+    }),
+  );
   return (
     <section
       className={preview ? "container home-stores" : "container market-page"}
@@ -179,7 +174,11 @@ export function Shops({ preview = false, businessType = "RETAIL" }) {
           </div>
         ) : preview || barbers ? (
           <p className="service-empty">
-            {t(barbers ? "No barbers available nearby" : "No participating stores here yet")}
+            {t(
+              barbers
+                ? "No barbers available nearby"
+                : "No participating stores here yet",
+            )}
           </p>
         ) : (
           <div className="empty">

@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { BrowserRouter, Routes, Route, Link } from "react-router-dom";
+import { Routes, Route, Link } from "react-router-dom";
 import { Layout } from "./layouts/Layout";
 import { PageMetadata } from "./components/PageMetadata";
 import { Home } from "./pages/customer/Home";
@@ -10,6 +10,7 @@ const load = (file, name) =>
   lazy(() => file().then((module) => ({ default: module[name] })));
 const Account = load(() => import("./pages/customer/Account"), "Account");
 const AuthPage = load(() => import("./pages/customer/AuthPage"), "AuthPage");
+const VerifyEmail = load(() => import("./pages/customer/VerifyEmail"), "VerifyEmail");
 const ChangePassword = load(
   () => import("./pages/customer/Account"),
   "ChangePassword",
@@ -83,13 +84,14 @@ const Info = load(() => import("./pages/customer/Info"), "Info");
 const AdminSecurity = adminPage("AdminSecurity");
 export default function App() {
   return (
-    <BrowserRouter>
+    <>
       <PageMetadata />
       <Suspense fallback={<Loading />}>
         <Routes>
           <Route element={<Layout />}>
             <Route index element={<Home />} />
             <Route path="login" element={<AuthPage key="login" />} />
+            <Route path="verify-email" element={<VerifyEmail />} />
             <Route
               path="register"
               element={<AuthPage key="register" register />}
@@ -167,6 +169,6 @@ export default function App() {
           </Route>
         </Routes>
       </Suspense>
-    </BrowserRouter>
+    </>
   );
 }

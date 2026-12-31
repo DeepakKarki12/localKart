@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { verificationLink } from "./mailbox.js";
 
 const base = "http://127.0.0.1:5179";
 const password = "0731";
@@ -9,6 +10,12 @@ async function createUser(browser, name, email) {
   });
   expect(response.status()).toBe(201);
   const data = await response.json();
+  const link = await verificationLink(context.request, email);
+  const confirmation = await context.request.post("/api/auth/verification/confirm", {
+    headers: { Authorization: "Bearer " + data.accessToken },
+    data: { token: new URL(link).hash.slice(1) },
+  });
+  expect(confirmation.ok()).toBe(true);
   return {
     context,
     page: await context.newPage(),

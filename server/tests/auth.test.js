@@ -37,6 +37,108 @@ after(async () => {
 test("health reflects actual database connection", async () => {
   await request(app).get("/api/health").expect(200);
 });
+test("verification protects writes, binds one-use links to the account and confirms corrected addresses", async () => {
+  const sent = new Map();
+  const env = {
+    NODE_ENV: "test",
+    CLIENT_URL: "https://qa.example.test",
+    JWT_SECRET: "isolated-verification-test-secret-string",
+  };
+  let deliveryUnavailable = false;
+  const instance = createApp(env, {
+    sendMail: async ({ email, link }) => {
+      if (deliveryUnavailable) throw new Error("Provider unavailable");
+      sent.set(email, new URL(link));
+    },
+  });
+  const signup = async (email) =>
+    (
+      await request(instance)
+        .post("/api/auth/register")
+        .send({ ...customer, email, next: "/checkout" })
+        .expect(201)
+    ).body;
+  const first = await signup("typo@verification.test");
+  const other = await signup("other@verification.test");
+  const bearer = (account) => ({
+    Authorization: "Bearer " + account.accessToken,
+  });
+  for (const path of [
+    "/orders",
+    "/class-sessions/1/book",
+    "/shops/1/home-visits",
+    "/shops/1/barber-queue/join",
+    "/shops/apply",
+  ]) {
+    const denied = await request(instance)
+      .post("/api" + path)
+      .set(bearer(first))
+      .send({})
+      .expect(403);
+    assert.equal(denied.body.code, "EMAIL_VERIFICATION_REQUIRED");
+  }
+  await request(instance).get("/api/orders/my").set(bearer(first)).expect(200);
+  const original = sent.get(first.user.email);
+  assert.equal(original.origin, env.CLIENT_URL);
+  assert.equal(original.searchParams.get("next"), "/checkout");
+  const confirm = (account, link) =>
+    request(instance)
+      .post("/api/auth/verification/confirm")
+      .set(bearer(account))
+      .send({ token: link.hash.slice(1) });
+  const send = (body) =>
+    request(instance)
+      .post("/api/auth/verification/send")
+      .set(bearer(first))
+      .send(body);
+  await confirm(other, original).expect(400);
+  await send({ email: "fixed@verification.test", password: "wrong" }).expect(
+    400,
+  );
+  await send({
+    email: "fixed@verification.test",
+    password: customer.password,
+    next: "//external.test",
+  }).expect(200);
+  const corrected = sent.get("fixed@verification.test");
+  assert.equal(corrected.searchParams.get("next"), "/account");
+  assert.equal((await User.findById(first.user.id)).email, first.user.email);
+  await confirm(first, original).expect(400);
+  deliveryUnavailable = true;
+  await send({}).expect(503);
+  const results = await Promise.all([
+    confirm(first, corrected),
+    confirm(first, corrected),
+  ]);
+  assert.deepEqual(results.map((result) => result.status).sort(), [200, 400]);
+  assert.equal(
+    results.find((result) => result.status === 200).body.user.email,
+    "fixed@verification.test",
+  );
+  assert.equal(
+    (await User.findById(first.user.id).select("+verification")).verification,
+    undefined,
+  );
+  await request(instance)
+    .post("/api/orders")
+    .set(bearer(first))
+    .send({})
+    .expect(400);
+  await User.updateOne(
+    { _id: other.user.id },
+    { $set: { "verification.expiresAt": new Date(0) } },
+  );
+  await confirm(other, sent.get(other.user.email)).expect(400);
+  const retry = await signup("retry@verification.test");
+  assert.equal(retry.user.emailVerified, false);
+  deliveryUnavailable = false;
+  await request(instance)
+    .post("/api/auth/verification/send")
+    .set(bearer(retry))
+    .send({})
+    .expect(200);
+  await confirm(retry, sent.get(retry.user.email)).expect(200);
+});
 test("registration persists a bcrypt hash and returns a safe customer", async () => {
   const response = await request(app)
     .post("/api/auth/register")

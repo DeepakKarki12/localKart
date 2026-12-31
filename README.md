@@ -4,7 +4,13 @@
 
 Winter is the default theme. Administrators can switch to Classic under **Platform settings → Site theme**. The snowflake control pauses or resumes snowfall for that browser. Guests keep their language on the device, and signed-in users can save English or Hindi to their account.
 
-**My account → Change password** verifies the current password and signs out other devices. Customers, shopkeepers and administrators can use a four-digit PIN or a password with at least 12 characters. Email OTP is not configured.
+**My account → Change password** verifies the current password and signs out other devices. Customers, shopkeepers and administrators can use a four-digit PIN or a password with at least 12 characters.
+
+### Email verification
+
+New accounts receive a single-use link valid for 15 minutes. Shoppers can browse and fill their basket before signup. Orders, class reservations, barber appointments, home visits and shop applications require a verified email. Existing users can verify in My account and keep access to their history. A new user can correct a mistyped address with their current password. The sign-in address changes after confirmation. If the link opens on another device, sign in to the original account there. Baskets are stored on the device where shopping started.
+
+Verify `thehometownkart.in` in [Resend](https://resend.com/docs/dashboard/domains/introduction), publish the DNS records supplied there, and configure a sending key as `RESEND_API_KEY` in the backend environment. Set `CLIENT_URL` to the public HTTPS origin for that environment. Use a staging origin when testing staging. Messages come from **TheHometownKart <accounts@thehometownkart.in>** and replies go to **support@thehometownkart.in**. Configure that mailbox or forwarding with your mail host. Disable email click tracking for verification links. Restart or redeploy after configuration and complete signup with an inbox you control. If delivery is unavailable, the account can retry from its verification screen.
 
 **Your Neighborhood. Your Stores. Online.**
 

@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shop pass preview · TheHometownKart</title>
+<style>
+* { box-sizing: border-box }
+body { margin: 0; background: #f8f5ee; color: #292b24; font: 16px/1.45 "Segoe UI", sans-serif }
+main { max-width: 920px; margin: auto; padding: 32px 28px 48px }
+header, .controls, .details, .badge { display: flex; align-items: center }
+header { gap: 10px; border-bottom: 1px solid #dcd8cc; padding-bottom: 17px; font-weight: 700 }
+.mark { display: grid; place-items: center; background: #294535; color: white; border-radius: 9px; width: 32px; height: 32px; font: bold 22px Georgia }
+h1 { font: 500 clamp(32px,5vw,54px)/1.1 Georgia, serif; letter-spacing: -.04em; margin: 32px 0 20px }
+.controls { gap: 4px; background: #eae7df; width: fit-content; padding: 4px; border-radius: 24px; margin-bottom: 22px }
+button { border: 0; background: transparent; color: #484b44; font: 600 14px "Segoe UI", sans-serif; padding: 8px 18px; cursor: pointer; border-radius: 20px }
+button[aria-pressed="true"] { background: #304936; color: white }
+.grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 20px }
+article { --ink: #734313; --edge: #b78a41; --tint: #f8edcf; --badge: #66400a; background: #fffdf8; padding: 14px; border: 1px solid #ddd8cb; border-radius: 20px }
+.royal { --ink: #50253f; --edge: #52233e; --tint: #512640; --badge: #ffe6aa }
+.frame { position: relative; display: grid; place-items: center; background: radial-gradient(ellipse at 50% 65%, #fffbec, #ece1c5); border: 3px solid var(--edge); border-radius: 12px; height: 218px }
+.royal .frame { background: radial-gradient(ellipse at 50% 65%, #fff7e9, #dfcfd4); border-width: 5px }
+.frame img { position: absolute; inset: 3%; width: 94%; height: 94%; object-fit: contain }
+.corner { display: none }
+.royal .corner { display: block; position: absolute; inset: 4px; border-radius: 4px; pointer-events: none; background: linear-gradient(#b58b43,#b58b43) top left / 25px 2px, linear-gradient(#b58b43,#b58b43) top left / 2px 25px, linear-gradient(#b58b43,#b58b43) bottom right / 25px 2px, linear-gradient(#b58b43,#b58b43) bottom right / 2px 25px; background-repeat: no-repeat }
+.info { padding: 15px 3px 4px }
+.details { gap: 10px; flex-wrap: wrap }
+h2 { margin: 0; color: var(--ink); font: 600 clamp(22px,2.6vw,30px)/1.2 Georgia, serif; letter-spacing: -.04em }
+.badge { gap: 4px; padding: 3px 9px; font-size: 12px; font-weight: 700; color: var(--badge); background: var(--tint); border-radius: 20px }
+.icon { font: 17px/1 Georgia, serif }
+p { margin: 8px 0 0; color: #5f6257; font-size: 14px }
+.compact article { display: flex; align-items: center; gap: 12px }
+.compact .frame { width: 66px; height: 66px; flex-shrink: 0; border-width: 2px }
+.compact .corner { display: none }
+.compact .info { padding: 0 }
+.compact h2 { font-size: 21px }
+.compact p { font-size: 13px }
+@media (max-width: 730px) { .grid { grid-template-columns: 1fr } main { max-width: 490px; padding: 20px 16px 32px } .frame { height: 180px } }
+</style>
+<main>
+  <header><span class="mark" aria-hidden="true">H</span>TheHometownKart</header>
+  <h1>Shop pass preview</h1>
+  <div class="controls" role="group" aria-label="Preview layout">
+    <button aria-pressed="true" data-layout="storefront">Storefront</button>
+    <button aria-pressed="false" data-layout="compact">Search results</button>
+  </div>
+  <section class="grid" aria-label="Gold and Royal comparison"></section>
+</main>
+<template>
+  <article>
+    <div class="frame"><img src="../client/public/retail.webp" alt="Illustrated neighbourhood grocery shop"><span class="corner"></span></div>
+    <div class="info"><div class="details"><h2>Meera Kirana</h2><span class="badge"><span class="icon" aria-hidden="true"></span><span class="tier"></span></span></div>
+    <p>Groceries &amp; daily essentials · Pickup</p></div>
+  </article>
+</template>
+<script>
+const grid = document.querySelector('.grid');
+for (const [name, icon] of [['Gold', '✦'], ['Royal', '♛']]) {
+  const card = document.querySelector('template').content.cloneNode(true);
+  card.querySelector('article').className = name.toLowerCase();
+  card.querySelector('.tier').textContent = name;
+  card.querySelector('.icon').textContent = icon;
+  grid.append(card);
+}
+const buttons = document.querySelectorAll('[data-layout]');
+for (const button of buttons) {
+  button.addEventListener('click', () => {
+    grid.classList.toggle('compact', button.dataset.layout === 'compact');
+    for (const item of buttons) item.setAttribute('aria-pressed', String(item === button));
+  });
+}
+</script>
+</html>

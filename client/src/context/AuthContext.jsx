@@ -63,6 +63,10 @@ export function AuthProvider({ children }) {
     return data.user;
   }
   const [passwordChanges, setPasswordChanges] = useState(0);
+  async function confirmEmail(token) {
+    const { data } = await api.post("/auth/verification/confirm", { token });
+    if (data.user.id === currentUser.current?.id) applyUser(data.user);
+  }
   async function changePassword(values) {
     const { data } = await api.patch("/auth/password", values);
     if (currentUser.current?.id !== data.user.id) return;
@@ -76,12 +80,14 @@ export function AuthProvider({ children }) {
     applyUser(null);
     cache.clear();
   }
-  async function reloadUser() {
+  const reloadUser = useCallback(async () => {
+    const before = currentUser.current?.id;
     const { data } = await api.get("/auth/me");
+    if (currentUser.current?.id !== before || data.user.id !== before) return;
     setSessionUser(data.user);
     applyUser(data.user);
     return data.user;
-  }
+  }, [applyUser]);
   return (
     <AuthContext.Provider
       value={{
@@ -91,6 +97,7 @@ export function AuthProvider({ children }) {
         logout,
         reloadUser,
         changePassword,
+        confirmEmail,
         passwordChanges,
       }}
     >

@@ -73,6 +73,7 @@ async function register(email) {
     .post("/api/auth/register")
     .send({ name: "Local Neighbor", email, phone: "9876543210", password })
     .expect(201);
+  await User.updateOne({ _id: response.body.user.id }, { $set: { emailVerifiedAt: new Date() } });
   return { token: response.body.accessToken, id: response.body.user.id };
 }
 const application = (name) => ({

@@ -29,6 +29,7 @@ import { useLiveOrders } from "../hooks/useLiveOrders";
 import { SignInPrompt } from "../components/SignInPrompt";
 import { useData } from "../components/MarketUI";
 import { SnowControl, WinterTheme } from "../components/Snowfall";
+import { MembershipPass, PassIcon } from "../components/MembershipPass";
 import { LanguageSelector } from "../components/LanguageSelector";
 import { NotificationSounds } from "../components/NotificationSound";
 
@@ -122,6 +123,19 @@ export function Layout() {
     refetchOnWindowFocus: true,
   });
   const theme = settings.data?.theme ?? "winter";
+  const passesEnabled =
+    settings.data?.membershipPassesEnabled === true &&
+    user?.role === "customer";
+  const membership = useData(["membership", user?.id], "/auth/me", {
+    enabled: passesEnabled,
+    refetchInterval: 30000,
+    refetchOnWindowFocus: true,
+  });
+  const member = membership.data?.user ?? user;
+  const tier =
+    passesEnabled && member?.id === user?.id && member.membershipActive
+      ? member.membershipTier
+      : null;
   const snowfall = settings.data
     ? (settings.data.snowfallIntensity ?? "moderate")
     : "off";
@@ -137,7 +151,7 @@ export function Layout() {
       : user?.role === "shopkeeper"
         ? "/shopkeeper"
         : null;
-  const authPage = pathname === "/login" || pathname === "/register";
+  const authPage = ["/login", "/register", "/verify-email"].includes(pathname);
   const shopping =
     !dashboard && customerPages.has(pathname.split("/")[1].toLowerCase());
   useEffect(() => {
@@ -155,7 +169,7 @@ export function Layout() {
   const unreadCount = unread.data?.total || 0;
   useLiveOrders();
   return (
-    <WinterTheme active={theme === "winter"} intensity={snowfall}>
+    <WinterTheme active={theme === "winter"} intensity={snowfall} tier={tier}>
       <NotificationSounds unread={unread.data}>
         <header className="site-header">
           <div className="container nav">
@@ -205,7 +219,11 @@ export function Layout() {
                   to={user ? "/account" : "/login"}
                   aria-label={t(user ? "My account" : "Sign in")}
                 >
-                  <UserRound size={18} />
+                  {tier ? (
+                    <PassIcon tier={tier} size={18} />
+                  ) : (
+                    <UserRound size={18} />
+                  )}
                   <span>{t(user ? "My account" : "Sign in")}</span>
                 </Link>
               )}
@@ -229,7 +247,17 @@ export function Layout() {
           )}
         </header>
         <main>
-          <Suspense fallback={<Loading />}>
+          {tier && (pathname === "/" || pathname === "/account") && (
+            <MembershipPass
+              tier={tier}
+              user={user}
+              compact={pathname === "/"}
+            />
+          )}
+            {pathname === "/" && user && !user.emailVerified && (
+              <p className="container"><Link className="text-link" to="/verify-email?next=%2F">{t("Verify your email")}</Link></p>
+            )}
+            <Suspense fallback={<Loading />}>
             <Outlet />
           </Suspense>
         </main>

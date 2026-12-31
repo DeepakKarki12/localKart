@@ -49,6 +49,7 @@ export function LanguageProvider({ children }) {
   const [saveError, setSaveError] = useState(false);
   const [hindi, setHindi] = useState(null);
   const [language, setLanguage] = useState(() => {
+    if (typeof window === "undefined") return "en";
     try {
       return localStorage.getItem(LANGUAGE_KEY) === "hi" ? "hi" : "en";
     } catch {

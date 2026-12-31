@@ -26,7 +26,7 @@ export function SignInPrompt() {
       <p>
         <T>
           {
-            "Sign in or create a customer account to add items to your basket and order from your neighborhood stores."
+            "Sign in or create a customer account to place an order."
           }
         </T>
       </p>
