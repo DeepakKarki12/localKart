@@ -17,6 +17,7 @@ import {
 } from "../../components/MarketUI";
 import { money } from "../../utils/format";
 import { api, errorMessage } from "../../services/api";
+import { VerificationLink } from "../../components/VerificationLink";
 function useCheckoutShop(cart) {
   const cache = useQueryClient();
   const storefront = ["storefront", cart.slug];
@@ -197,6 +198,7 @@ const schema = z
   );
 export function Checkout() {
   const { t } = useLanguage();
+  const { user } = useAuth();
   const { cart } = useCommerce();
   const shop = useCheckoutShop(cart);
   if (!cart.items.length) return <Cart />;
@@ -206,9 +208,12 @@ export function Checkout() {
         eyebrow="Almost at your neighborhood shop"
         title={t("Complete your purchase")}
       />
-      <QueryState query={shop}>
+      {!user.emailVerified ? <div className="panel">
+        <p>{t("Verify your email to place this order. Your basket is saved.")}</p>
+        <VerificationLink />
+      </div> : <QueryState query={shop}>
         {shop.data && <CheckoutForm shop={shop.data.shop} />}
-      </QueryState>
+      </QueryState>}
     </section>
   );
 }

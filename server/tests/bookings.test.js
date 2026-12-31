@@ -76,6 +76,7 @@ before(
       ].map((name, index) => ({
         name,
         email: `${name}@bookings.test`,
+        emailVerifiedAt: new Date(),
         phone: "9876543210",
         passwordHash: "not-used-in-these-token-tests",
         role: index < 3 ? "shopkeeper" : "customer",
@@ -220,6 +221,17 @@ test("service businesses stay outside retail results and keep private phones off
     .expect(200);
   assert.equal(body.items[0].slug, salon.slug);
   assert.equal(body.items[0].phone, undefined);
+  const preview = await request(app)
+    .get("/api/shops?view=preview&businessType=BARBER&limit=3")
+    .expect(200);
+  assert.deepEqual(preview.body.items.map(shop => shop.slug), [salon.slug]);
+  assert.equal(preview.body.items[0].phone, undefined);
+  assert.equal(preview.body.items[0].ownerId, undefined);
+  assert.equal(preview.headers["vercel-cdn-cache-control"], "public, s-maxage=15");
+  assert.equal(preview.headers["ratelimit-policy"], undefined);
+  await request(app)
+    .get("/api/shops?view=preview&businessType=BARBER&city=unlisted")
+    .expect(200, { items: [] });
   for (const shop of [salon, studio]) {
     const page = await request(app)
       .get(`/api/shops/${shop.slug}?storefront=1`)

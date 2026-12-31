@@ -16,6 +16,7 @@ import { useCommerce } from "../../context/CommerceContext";
 import { api, errorMessage } from "../../services/api";
 import { Button, Field, Notice } from "../../components/UI";
 import { PageHeading } from "../../components/MarketUI";
+import { VerificationLink } from "../../components/VerificationLink";
 const schema = z.object({
   name: z.string().trim().min(2).max(100),
   phone: z
@@ -73,6 +74,7 @@ export function Account() {
             {user.email} · {user.role} account
           </p>
           <Notice>{error}</Notice>
+          {!user.emailVerified && <VerificationLink />}
           <form
             className="market-form"
             onSubmit={handleSubmit(async (values) => {

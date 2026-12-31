@@ -1,4 +1,5 @@
 import { T } from "../../i18n/LanguageContext";
+import { VerificationLink } from "../../components/VerificationLink";
 import { Link, useNavigate } from "react-router-dom";
 import { z } from "zod";
 import { useAuth } from "../../context/AuthContext";
@@ -108,6 +109,13 @@ export function Application() {
             </>
           ) : user.role === "admin" ? (
             <p>Administrators cannot submit store applications.</p>
+          ) : !user.emailVerified ? (
+            <>
+              <p>
+                <T>Verify your email to apply for a shop.</T>
+              </p>
+              <VerificationLink />
+            </>
           ) : (
             <>
               <h2>

@@ -8,7 +8,9 @@ export default defineConfig({
     proxy: { "/api": apiTarget, "/socket.io": { target: apiTarget, ws: true } },
   },
   build: {
+    manifest: true,
     rollupOptions: {
+      input: { app: "index.html", directory: "src/start-directory.js" },
       output: {
         manualChunks(id) {
           if (id.includes("node_modules/zod")) return "validation";

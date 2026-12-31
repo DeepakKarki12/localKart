@@ -19,6 +19,7 @@ import { fail, objectId, paged, escaped } from "../utils/http.js";
 import { deliverySchema, paise } from "../validators/marketplace.js";
 import { audit } from "../services/audit.js";
 import { shopAnalytics } from "../services/analytics.js";
+import { passTiers } from "../../shared/membership.js";
 export function adminRoutes(env) {
   const router = Router();
   router.use(authenticate(env.JWT_SECRET), requireRole("admin"));
@@ -179,6 +180,26 @@ export function adminRoutes(env) {
     const result = await paged(User, filter, req.query);
     res.json({ ...result, items: result.items.map(publicUser) });
   });
+  router.patch("/users/:id/membership", async (req, res) => {
+    const values = z
+      .object({
+        membershipTier: z.enum(passTiers),
+        membershipActive: z.boolean(),
+      })
+      .strict()
+      .parse(req.body);
+    let user;
+    await mongoose.connection.transaction(async (session) => {
+      user = await User.findOneAndUpdate(
+        { _id: objectId(req.params.id), role: "customer" },
+        { $set: values },
+        { new: true, runValidators: true, session },
+      );
+      if (!user) fail(404, "Customer not found.");
+      await audit(req.user, "CUSTOMER_MEMBERSHIP", user, values, session);
+    });
+    res.json({ user: publicUser(user) });
+  });
   router.patch("/users/:id/status", async (req, res) => {
     const values = z
       .object({
@@ -304,6 +325,7 @@ export function adminRoutes(env) {
         supportEmail: "",
         theme: "winter",
         snowfallIntensity: "moderate",
+        membershipPassesEnabled: true,
         highlightsAutoplay: true,
         highlightSeconds: 6,
         notice: "",
@@ -317,6 +339,7 @@ export function adminRoutes(env) {
         platformFeeBps: z.number().int().min(0).max(3000),
         theme: z.enum(["winter", "classic"]).optional(),
         snowfallIntensity: z.enum(snowfallLevels).optional(),
+        membershipPassesEnabled: z.boolean().optional(),
         highlightsAutoplay: z.boolean().optional(),
         highlightSeconds: z.number().int().min(2).max(60).optional(),
         notice: z.string().max(500),

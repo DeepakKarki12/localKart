@@ -3,6 +3,7 @@ import { T } from "../../i18n/LanguageContext";
 import { useState } from "react";
 import { Link, Outlet, useParams, NavLink } from "react-router-dom";
 import { z } from "zod";
+import { passTiers, passNames } from "../../../../shared/membership.js";
 import {
   useData,
   useAction,
@@ -657,6 +658,55 @@ export function AdminUsers() {
       {edit && (
         <div className="panel">
           <h2>Manage {edit.name}</h2>
+          {edit.role === "customer" && (
+            <section className="account-pass-settings">
+              <h3>
+                <T>Membership pass</T>
+              </h3>
+              <Form
+                key={edit.id + "-pass"}
+                schema={z.object({
+                  membershipTier: z.enum(passTiers),
+                  membershipActive: z
+                    .enum(["on", "off"])
+                    .transform((value) => value === "on"),
+                })}
+                defaults={{
+                  membershipTier: edit.membershipTier || "gold",
+                  membershipActive: edit.membershipActive ? "on" : "off",
+                }}
+                fields={[
+                  {
+                    name: "membershipTier",
+                    label: "Membership tier",
+                    type: "select",
+                    options: passTiers.map((value) => ({
+                      value,
+                      label: passNames[value],
+                    })),
+                  },
+                  {
+                    name: "membershipActive",
+                    label: "Pass status",
+                    type: "select",
+                    options: [
+                      { value: "off", label: "Off" },
+                      { value: "on", label: "On" },
+                    ],
+                  },
+                ]}
+                submitLabel="Save membership pass"
+                onSubmit={async (data) => {
+                  await action.mutateAsync({
+                    method: "patch",
+                    url: `/admin/users/${edit.id}/membership`,
+                    data,
+                  });
+                  setEdit(null);
+                }}
+              />
+            </section>
+          )}
           <Form
             key={edit.id}
             schema={z.object({
@@ -715,6 +765,12 @@ export function AdminUsers() {
                   <td>{user.phone}</td>
                   <td>
                     <Status value={user.accountStatus} />
+                    {user.role === "customer" && user.membershipTier && (
+                      <small>
+                        <T>{passNames[user.membershipTier]}</T> ·{" "}
+                        <T>{user.membershipActive ? "On" : "Off"}</T>
+                      </small>
+                    )}
                   </td>
                   <td>
                     {user.role !== "admin" && (
@@ -1008,8 +1064,18 @@ export function AdminSettings() {
                 supportEmail: z.email().or(z.literal("")),
                 platformFeeBps: z.number().int().min(0).max(3000),
                 theme: z.enum(["winter", "classic"]),
-                snowfallIntensity: z.enum(["off", "light", "moderate", "heavy"]),
-                highlightsAutoplay: z.enum(["on", "off"]).transform(value => value === "on"),
+                snowfallIntensity: z.enum([
+                  "off",
+                  "light",
+                  "moderate",
+                  "heavy",
+                ]),
+                membershipPassesEnabled: z
+                  .enum(["on", "off"])
+                  .transform((value) => value === "on"),
+                highlightsAutoplay: z
+                  .enum(["on", "off"])
+                  .transform((value) => value === "on"),
                 highlightSeconds: z.number().int().min(2).max(60),
                 notice: z.string().max(500),
               })}
@@ -1018,7 +1084,14 @@ export function AdminSettings() {
                 snowfallIntensity: "moderate",
                 highlightSeconds: 6,
                 ...query.data.settings,
-                highlightsAutoplay: query.data.settings.highlightsAutoplay === false ? "off" : "on",
+                membershipPassesEnabled:
+                  query.data.settings.membershipPassesEnabled === false
+                    ? "off"
+                    : "on",
+                highlightsAutoplay:
+                  query.data.settings.highlightsAutoplay === false
+                    ? "off"
+                    : "on",
               }}
               fields={[
                 {
@@ -1029,6 +1102,16 @@ export function AdminSettings() {
                     { value: "on", label: "Automatic" },
                     { value: "off", label: "Manual only" },
                   ],
+                },
+                {
+                  name: "membershipPassesEnabled",
+                  label: "Gold and Royal passes",
+                  type: "select",
+                  options: [
+                    { value: "on", label: "On" },
+                    { value: "off", label: "Off" },
+                  ],
+                  help: "Turn off to pause all passes. Turn on to restore active customer passes.",
                 },
                 {
                   name: "highlightSeconds",

@@ -4,9 +4,9 @@ import { z } from "zod";
 import { MongoRateLimitStore } from "../services/rate-limit-store.js";
 import { authController } from "../controllers/auth.js";
 import { authenticate } from "../middleware/auth.js";
-export function authRoutes(env) {
+export function authRoutes(env, sendMail) {
   const router = Router();
-  const controller = authController(env);
+  const controller = authController(env, sendMail);
   router.use((req, res, next) => {
     res.set("Cache-Control", "no-store");
     next();
@@ -79,6 +79,27 @@ export function authRoutes(env) {
     controller.changePassword,
   );
   router.post("/register", credentialsLimit, controller.register);
+  const verificationLimit = rateLimit({
+    windowMs: 15 * 60_000,
+    limit: 5,
+    keyGenerator: (req) => req.user.id,
+    store: new MongoRateLimitStore("verification-send", env.JWT_SECRET),
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    message: {
+      message: "Too many verification emails. Please try again in 15 minutes.",
+    },
+  });
+  const auth = authenticate(env.JWT_SECRET);
+  router.get("/verification", auth, controller.verificationStatus);
+  router.post(
+    "/verification/send",
+    credentialsLimit,
+    auth,
+    verificationLimit,
+    controller.requestVerification,
+  );
+  router.post("/verification/confirm", auth, controller.confirmVerification);
   router.post(
     "/login",
     credentialsLimit,

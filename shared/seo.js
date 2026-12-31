@@ -131,7 +131,7 @@ export function escapeMarkup(value) {
   );
 }
 
-export function renderPage(template, path, shop) {
+export function renderPage(template, path, shop, body) {
   const { heading, title, description, tags, canonical } = metadata(path, shop);
   const head = Object.entries(tags)
     .map(
@@ -153,9 +153,12 @@ export function renderPage(template, path, shop) {
       : "");
   return template
     .replace("<!--seo-head-->", () => markup)
-    .replace("<!--seo-body-->", () =>
-      canonical
-        ? `<main class="initial-page container"><a class="brand" href="/"><img src="/icon.svg" width="40" height="40" alt=""><span>TheHometown<strong>Kart</strong></span></a><h1>${escapeMarkup(heading)}</h1><p>${escapeMarkup(description)}</p><nav>${links}</nav></main>`
-        : "",
+    .replace(
+      "<!--seo-body-->",
+      () =>
+        body ??
+        (canonical
+          ? `<main class="initial-page container"><a class="brand" href="/"><img src="/icon.svg" width="40" height="40" alt=""><span>TheHometown<strong>Kart</strong></span></a><h1>${escapeMarkup(heading)}</h1><p>${escapeMarkup(description)}</p><nav>${links}</nav></main>`
+          : ""),
     );
 }

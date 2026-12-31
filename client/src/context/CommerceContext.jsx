@@ -6,21 +6,12 @@ import {
   useCallback,
 } from "react";
 import { quantityLimit } from "../utils/stock";
+import { shopOpen } from "../utils/format";
 import { useAuth } from "./AuthContext";
 import { z } from "zod";
+import { readLocation } from "../services/location";
 import { T } from "../i18n/LanguageContext";
 const Context = createContext(null);
-const locationSchema = z.object({
-  city: z.string().max(100),
-  neighborhood: z.string().max(100),
-  pinCode: z.string().regex(/^$|^[1-9]\d{5}$/),
-  coordinates: z
-    .object({
-      lat: z.number().min(-90).max(90),
-      lng: z.number().min(-180).max(180),
-    })
-    .optional(),
-});
 const cartSchema = z
   .object({
     shopId: z
@@ -47,6 +38,7 @@ const cartSchema = z
       !value.items.length || (value.shopId && value.shopName && value.slug),
   );
 function read(key, fallback) {
+  if (typeof window === "undefined") return fallback;
   try {
     return JSON.parse(localStorage.getItem(key)) || fallback;
   } catch {
@@ -56,12 +48,7 @@ function read(key, fallback) {
 export function CommerceProvider({ children }) {
   const { user, loading } = useAuth();
   const [signInRequired, setSignInRequired] = useState(false);
-  const [location, setLocation] = useState(() => {
-    const parsed = locationSchema.safeParse(read("lc-location", null));
-    return parsed.success
-      ? parsed.data
-      : { city: "", neighborhood: "", pinCode: "" };
-  });
+  const [location, setLocation] = useState(readLocation);
   const [cart, setCart] = useState(() => {
     const parsed = cartSchema.safeParse(read("lc-cart", null));
     return parsed.success ? parsed.data : { items: [] };
@@ -87,11 +74,11 @@ export function CommerceProvider({ children }) {
       setToast("Restoring your account. Please try again in a moment.");
       return;
     }
-    if (!user) {
+    if (!user && (!quantityLimit(product) || !shopOpen(shop).open)) {
       setSignInRequired(true);
       return;
     }
-    if (user.role !== "customer") {
+    if (user && user.role !== "customer") {
       setToast("Use a customer account to place orders.");
       return;
     }

@@ -266,7 +266,7 @@ function Store({ storefront }) {
                   {product.mrp > product.price && (
                     <del>{money(product.mrp)}</del>
                   )}
-                  {count > 0 && user?.role === "customer" ? (
+                  {count > 0 && (!user || user.role === "customer") ? (
                     <div className="quantity">
                       <button
                         aria-label={t("Decrease {name}", {

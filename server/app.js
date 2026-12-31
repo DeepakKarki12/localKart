@@ -17,7 +17,8 @@ import { bookingRoutes } from "./routes/bookings.js";
 import { imageRoutes } from "./routes/images.js";
 import { createStorage } from "./services/storage/index.js";
 import { PlatformSettings } from "./models/marketplace.js";
-export function createApp(env, { storage = createStorage(env) } = {}) {
+import { verificationMailer } from "./services/verification-email.js";
+export function createApp(env, { storage = createStorage(env), sendMail = verificationMailer(env) } = {}) {
   const app = express();
   app.disable("x-powered-by");
   if (env.TRUST_PROXY_HOPS) app.set("trust proxy", env.TRUST_PROXY_HOPS);
@@ -76,7 +77,7 @@ export function createApp(env, { storage = createStorage(env) } = {}) {
       database: ready ? "connected" : "disconnected",
     });
   });
-  app.use("/api/auth", authRoutes(env));
+  app.use("/api/auth", authRoutes(env, sendMail));
   app.get("/api/settings", async (req, res) => {
     const settings = await PlatformSettings.findOne({ key: "platform" });
     res.json({
@@ -84,6 +85,7 @@ export function createApp(env, { storage = createStorage(env) } = {}) {
       theme: settings?.theme || "winter",
       snowfallIntensity: settings?.snowfallIntensity ?? "moderate",
       highlightsAutoplay: settings?.highlightsAutoplay ?? true,
+      membershipPassesEnabled: settings?.membershipPassesEnabled ?? true,
       highlightSeconds: settings?.highlightSeconds ?? 6,
       notice: settings?.notice || "",
     });

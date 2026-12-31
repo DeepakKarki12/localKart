@@ -10,8 +10,9 @@ const snowfallEffects = {
   heavy: { density: 1.65, speed: 1.25 },
 };
 
-export function WinterTheme({ active, intensity, children }) {
+export function WinterTheme({ active, intensity, tier, children }) {
   const [playing, setPlaying] = useState(() => {
+    if (typeof window === "undefined") return false;
     const reduced = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
@@ -39,7 +40,7 @@ export function WinterTheme({ active, intensity, children }) {
     <Snow.Provider value={{ active, playing, toggle }}>
       {children}
       {active && playing && intensity !== "off" && (
-        <Snowfall intensity={intensity} />
+        <Snowfall intensity={intensity} tier={tier} />
       )}
     </Snow.Provider>
   );
@@ -107,7 +108,7 @@ function crystalPath() {
 
 // Project falling particles through a perspective camera. Nearby flakes move
 // faster across the scene and blur as they pass in front of the focal plane.
-function Snowfall({ intensity }) {
+function Snowfall({ intensity, tier }) {
   const ref = useRef(null);
   useEffect(() => {
     const { density, speed } =
@@ -130,6 +131,12 @@ function Snowfall({ intensity }) {
         return {
           z,
           crystal: index % 14 === 0,
+          color:
+            tier === "royal" && index % 2
+              ? "#dab9ff"
+              : tier
+                ? "#ffdc86"
+                : "#ffffff",
           x: Math.random() * width * z,
           y: Math.random() * height * z,
           speed: speed * (42 + Math.random() * 48),
@@ -169,18 +176,18 @@ function Snowfall({ intensity }) {
           ctx.scale(size, size);
           ctx.lineWidth = 1.3 / size;
           ctx.lineCap = "round";
-          ctx.strokeStyle = "#e5faff";
+          ctx.strokeStyle = tier ? f.color : "#e5faff";
           ctx.stroke(crystal);
           ctx.restore();
         } else if (depth < 0.85) {
           const glow = ctx.createRadialGradient(x, y, 0, x, y, r * 1.65);
-          glow.addColorStop(0, "#ffffff");
-          glow.addColorStop(0.3, "#ffffffcc");
-          glow.addColorStop(1, "#ffffff00");
+          glow.addColorStop(0, f.color);
+          glow.addColorStop(0.3, f.color + "cc");
+          glow.addColorStop(1, f.color + "00");
           ctx.fillStyle = glow;
           ctx.fillRect(x - r * 2, y - r * 2, r * 4, r * 4);
         } else {
-          ctx.fillStyle = "#ffffff";
+          ctx.fillStyle = f.color;
           ctx.beginPath();
           ctx.ellipse(
             x,
@@ -208,6 +215,6 @@ function Snowfall({ intensity }) {
       visibility.disconnect();
       cancelAnimationFrame(frame);
     };
-  }, [intensity]);
+  }, [intensity, tier]);
   return <canvas className="site-snow" ref={ref} aria-hidden="true" />;
 }

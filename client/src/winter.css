@@ -470,3 +470,59 @@
     display: none;
   }
 }
+.account-pass-settings {
+  padding-bottom: 24px;
+  margin-bottom: 24px;
+  border-bottom: 1px solid var(--line);
+}
+.pass-welcome,
+.pass-wallet {
+  padding-top: 18px;
+}
+.member-pass {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px 20px;
+  color: #ffe3a3;
+  background: linear-gradient(115deg, #3a2a1b, #55402a 55%, #30251e);
+  border: 1px solid #bc9658;
+  border-radius: 16px;
+}
+.member-pass.royal {
+  color: #f1daff;
+  background:
+    radial-gradient(ellipse at top right, #28515d, transparent 55%),
+    linear-gradient(110deg, #2a193f, #56356e, #292d43);
+  border-color: #9c83bc;
+}
+.member-pass small {
+  display: block;
+  opacity: 0.86;
+}
+.member-pass h2 {
+  font-size: 1.7rem;
+  font-weight: 750;
+}
+.pass-welcome a > svg:last-child,
+.pass-holder {
+  margin-inline-start: auto;
+}
+.pass-wallet section {
+  padding-block: 24px;
+}
+.pass-holder {
+  text-align: end;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .member-pass.royal {
+    background-size: 180% 150%;
+    animation: royal-aurora 12s ease-in-out infinite alternate;
+  }
+  @keyframes royal-aurora {
+    to {
+      background-position: 100% 65%;
+    }
+  }
+}

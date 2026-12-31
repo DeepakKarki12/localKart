@@ -1,7 +1,8 @@
 import { test, expect } from "@playwright/test";
 import fs from "node:fs";
-async function register(page, email, name) {
-  await page.goto("/register");
+import { verifySignup } from "./mailbox.js";
+async function register(page, email, name, checkout = false) {
+  if (!checkout) await page.goto("/register");
   await page.getByLabel("Full name", { exact: true }).fill(name);
   await page.getByLabel("Email address").fill(email);
   await page.getByLabel("Mobile number", { exact: true }).fill("9876543210");
@@ -9,6 +10,8 @@ async function register(page, email, name) {
   await page
     .getByRole("button", { name: "Create account", exact: true })
     .click();
+  await verifySignup(page, email);
+  if (checkout) return;
   await expect(
     page.getByRole("heading", { name: `Hello, ${name.split(" ")[0]}.` }),
   ).toBeVisible();
@@ -308,37 +311,12 @@ test("mobile: landing, location, browsing, single-store basket and profile have 
   });
   await noOverflow(page);
   await page.getByRole("button", { name: "Add", exact: true }).click();
-  const prompt = page.getByRole("dialog", { name: "Sign in to buy" });
-  await expect(prompt).toBeVisible();
-  expect(
-    await page.evaluate(
-      () => JSON.parse(localStorage.getItem("lc-cart")).items.length,
-    ),
-  ).toBe(0);
-  await page.keyboard.press("Escape");
-  await expect(prompt).toHaveCount(0);
-  await page
-    .getByRole("button", { name: "View Local Fresh Milk", exact: true })
-    .click();
-  await page
-    .getByRole("button", { name: "Add to basket", exact: true })
-    .click();
-  await expect(prompt).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(prompt).toHaveCount(0);
-  await expect(
-    page.getByRole("dialog", { name: "Local Fresh Milk" }),
-  ).toBeVisible();
-  await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Add", exact: true }).click();
-  await prompt.getByRole("link", { name: "Sign in", exact: true }).click();
-  await expect(page).toHaveURL(/\/login$/);
-  await register(page, "mobile@thehometownkart.test", "Mobile Customer");
-  await page.goto("/shops");
-  await page
-    .getByRole("link", { name: /Meera Neighborhood Groceries/ })
-    .click();
-  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("lc-cart")).items.length)).toBe(1);
+  await page.goto("/cart");
+  await page.getByRole("link", { name: /Continue to purchase/ }).click();
+  await page.getByRole("link", { name: "Create an account" }).click();
+  await register(page, "mobile@thehometownkart.test", "Mobile Customer", true);
+  await expect(page).toHaveURL(/\/checkout$/);
   await page.goto("/cart");
   await expect(
     page.getByText("Local Fresh Milk", { exact: true }),

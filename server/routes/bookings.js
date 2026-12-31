@@ -2,7 +2,7 @@ import { notifyAdmins } from "../services/notifications.js";
 import { Router } from "express";
 import mongoose from "mongoose";
 import { z } from "zod";
-import { authenticate, requireRole } from "../middleware/auth.js";
+import { authenticate, requireRole, requireVerifiedEmail } from "../middleware/auth.js";
 import { ownShop, publicShop } from "../middleware/ownership.js";
 import { Shop, Notification } from "../models/marketplace.js";
 import {
@@ -294,7 +294,7 @@ export function bookingRoutes(env) {
     }
     res.json({ session: item });
   });
-  router.post("/class-sessions/:id/book", auth, customer, async (req, res) => {
+  router.post("/class-sessions/:id/book", auth, customer, requireVerifiedEmail, async (req, res) => {
     let booking;
     await mongoose.connection.transaction(async (session) => {
       const item = await ClassSession.findById(objectId(req.params.id)).session(
@@ -560,10 +560,10 @@ export function bookingRoutes(env) {
     await broadcast(req, ticket.shopId, req.user.id);
     res.status(201).json({ ticket });
   }
-  router.post("/shops/:shopId/barber-queue/join", auth, customer, (req, res) =>
+  router.post("/shops/:shopId/barber-queue/join", auth, customer, requireVerifiedEmail, (req, res) =>
     bookBarber(req, res),
   );
-  router.post("/shops/:shopId/home-visits", auth, customer, (req, res) =>
+  router.post("/shops/:shopId/home-visits", auth, customer, requireVerifiedEmail, (req, res) =>
     bookBarber(req, res, visitSchema.parse(req.body)),
   );
   router.get("/barber-bookings/my", auth, customer, async (req, res) => {

@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { verificationLink, verifySignup } from "./mailbox.js";
 
 async function signInAdmin(page, testInfo) {
   await page.goto("/login");
@@ -30,6 +31,75 @@ async function saveSettings(page) {
   await page.getByRole("button", { name: "Save changes" }).click();
   expect((await saved).ok()).toBe(true);
 }
+
+test("Gold and Royal membership passes can be assigned, paused and revoked", async ({
+  page,
+  browser,
+}) => {
+  const customer = await browser.newPage();
+  try {
+    const registered = await customer.request.post("/api/auth/register", {
+      data: {
+        name: "Pass Member",
+        email: "pass@thehometownkart.test",
+        phone: "9876543210",
+        password: "0341",
+      },
+    });
+    expect(registered.ok()).toBe(true);
+    const { user, accessToken } = await registered.json();
+    expect(user.membershipActive).toBe(false);
+    const denied = await customer.request.patch(
+      `/api/admin/users/${user.id}/membership`,
+      {
+        headers: { Authorization: "Bearer " + accessToken },
+        data: { membershipTier: "royal", membershipActive: true },
+      },
+    );
+    expect(denied.status()).toBe(403);
+    await signInAdmin(page);
+    async function assign(tier, status) {
+      await page.goto("/admin/users");
+      const row = page.getByRole("row").filter({ hasText: user.email });
+      await row.getByRole("button", { name: "Manage status" }).click();
+      await page.getByLabel("Membership tier").selectOption(tier);
+      await page.getByLabel("Pass status").selectOption(status);
+      await page.getByRole("button", { name: "Save membership pass" }).click();
+      await expect(page.getByLabel("Pass status")).toHaveCount(0);
+    }
+    await assign("gold", "on");
+    await customer.goto("/");
+    await customer.getByRole("link", { name: /Gold Pass/ }).click();
+    await expect(
+      customer.getByRole("region", { name: "Membership pass" }),
+    ).toContainText(user.name);
+    await assign("royal", "on");
+    await customer.reload();
+    await expect(
+      customer.getByRole("heading", { name: "Royal Pass" }),
+    ).toBeVisible();
+    for (const setting of ["off", "on"]) {
+      await page.goto("/admin/settings");
+      await page.getByLabel("Gold and Royal passes").selectOption(setting);
+      await saveSettings(page);
+      await customer.reload();
+      await expect(
+        customer.getByRole("heading", { name: /Hello/ }),
+      ).toBeVisible();
+      await expect(customer.locator(".member-pass.royal")).toHaveCount(
+        setting === "on" ? 1 : 0,
+      );
+    }
+    await assign("royal", "off");
+    await customer.reload();
+    await expect(
+      customer.getByRole("heading", { name: /Hello/ }),
+    ).toBeVisible();
+    await expect(customer.locator(".member-pass")).toHaveCount(0);
+  } finally {
+    await customer.close();
+  }
+});
 
 test("admin can adjust or turn off winter snow across the site", async ({
   page,
@@ -257,6 +327,7 @@ test("mobile shopkeeper access and four-digit registration", async ({
   );
   await password.fill("0274");
   await page.getByRole("button", { name: "Create account" }).click();
+    await verifySignup(page, "new-owner@thehometownkart.test");
   await expect(
     page.getByRole("heading", { name: "Store application" }),
   ).toBeVisible();
@@ -527,7 +598,7 @@ test("homepage switches between stores, classes and nearby barbers", async ({
   await expect(page.locator(".class-card")).toContainText("Morning fitness");
   await expect(
     page.getByRole("link", { name: "Sign in to book" }),
-  ).toHaveAttribute("href", "/login");
+  ).toHaveAttribute("href", "/login?next=%2F%3Fservice%3Dclasses");
   await page.screenshot({ path: testInfo.outputPath("classes.png") });
   await page.getByRole("button", { name: "Yoga" }).click();
   await expect(page.locator(".home-stores .service-empty")).toHaveText(
@@ -556,6 +627,37 @@ test("homepage switches between stores, classes and nearby barbers", async ({
     "No participating stores here yet",
   );
 });
+test("a shopper can correct their signup email and confirm it from a different browser", async ({ browser, page }) => {
+  const original = "typo@shopper.test";
+  const corrected = "correct@shopper.test";
+  await page.goto("/register?next=%2Fclasses");
+  await page.getByLabel("Full name").fill("Local Shopper");
+  await page.getByLabel("Email address").fill(original);
+  await page.getByLabel("Mobile number").fill("9876543210");
+  await page.getByLabel("Password", { exact: true }).fill("0371");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await page.getByRole("button", { name: "Change email" }).click();
+  await page.getByLabel("Correct email address").fill(corrected);
+  await page.getByLabel("Current password").fill("0371");
+  await page.getByRole("button", { name: "Send verification email" }).click();
+  await expect(page.getByText(/We sent a verification link/)).toContainText(corrected);
+  const second = await browser.newPage();
+  try {
+    await second.goto(await verificationLink(page.request, corrected));
+    await second.getByLabel("Email address").fill(original);
+    await second.getByLabel("Password", { exact: true }).fill("0371");
+    await second.getByRole("button", { name: "Sign in", exact: true }).click();
+    await second.getByRole("button", { name: "Confirm email", exact: true }).click();
+    await expect(second.getByRole("heading", { name: "Email verified" })).toBeVisible();
+    await second.getByRole("link", { name: "Continue", exact: true }).click();
+    await expect(second).toHaveURL("/classes");
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Email verified" })).toBeVisible();
+  } finally {
+    await second.close();
+  }
+});
+
 test("new password and language work in a fresh browser", async ({
   page,
   browser,
@@ -567,6 +669,7 @@ test("new password and language work in a fresh browser", async ({
   await page.getByLabel("Mobile number").fill("9876543210");
   await page.getByLabel("Password", { exact: true }).fill("0192");
   await page.getByRole("button", { name: "Create account" }).click();
+  await verifySignup(page, email);
   await page.getByRole("link", { name: "Change password" }).click();
   await page.getByLabel("Current password").fill("0192");
   await page.getByLabel("New password", { exact: true }).fill("0456");

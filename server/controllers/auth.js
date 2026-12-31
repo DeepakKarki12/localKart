@@ -11,9 +11,15 @@ import {
   changePasswordSchema,
 } from "../validators/auth.js";
 import { recordLoginFailure } from "../services/security-events.js";
+import {
+  sendVerification,
+  confirmVerification,
+} from "../services/verification-email.js";
+import { z } from "zod";
+import { fail } from "../utils/http.js";
 const hash = (value) => crypto.createHash("sha256").update(value).digest("hex");
 const lifetime = 7 * 24 * 60 * 60 * 1000;
-export function authController(env) {
+export function authController(env, sendMail) {
   const cookieOptions = {
     httpOnly: true,
     secure: env.NODE_ENV === "production",
@@ -41,7 +47,9 @@ export function authController(env) {
   }
   return {
     register: async (req, res) => {
-      const data = registerSchema.parse(req.body);
+      const data = registerSchema
+        .extend({ next: z.string().max(450).optional() })
+        .parse(req.body);
       const passwordHash = await bcrypt.hash(data.password, 12);
       const user = await User.create({
         name: data.name,
@@ -49,9 +57,57 @@ export function authController(env) {
         email: data.email,
         phone: data.phone,
         passwordHash,
+        signupEmailPending: true,
         role: "customer",
       });
+      try {
+        await sendVerification(user, user.email, data.next, env, sendMail);
+      } catch (error) {
+        // The account exists and can retry delivery from its verification screen.
+        if (error.status !== 503) throw error;
+      }
       res.status(201).json(await issue(user, res));
+    },
+    verificationStatus: async (req, res) => {
+      const user = await User.findById(req.user.id).select("+verification");
+      res.json({
+        canCorrectEmail: user.signupEmailPending === true,
+        pendingEmail:
+          user.verification?.expiresAt > new Date()
+            ? user.verification.email
+            : null,
+      });
+    },
+    requestVerification: async (req, res) => {
+      const { email, password, next } = z
+        .strictObject({
+          email: registerSchema.shape.email.optional(),
+          password: z.string().max(256).optional(),
+          next: z.string().max(450).optional(),
+        })
+        .parse(req.body);
+      const user = await User.findById(req.user.id).select(
+        "+verification +passwordHash",
+      );
+      if (user.emailVerifiedAt) fail(409, "Your email is already verified.");
+      const target = email || user.verification?.email || user.email;
+      if (email && email !== user.email) {
+        if (!user.signupEmailPending)
+          fail(403, "Verify the email already associated with this account.");
+        if (!password || !(await bcrypt.compare(password, user.passwordHash)))
+          fail(400, "Current password is incorrect.");
+        if (await User.exists({ email }))
+          fail(409, "This email address is unavailable.");
+      }
+      await sendVerification(user, target, next, env, sendMail);
+      res.json({ pendingEmail: target });
+    },
+    confirmVerification: async (req, res) => {
+      const { token } = z
+        .strictObject({ token: z.string().regex(/^[a-f0-9]{64}$/) })
+        .parse(req.body);
+      const user = await confirmVerification(req.user, token);
+      res.json({ user: publicUser(user) });
     },
     login: async (req, res) => {
       const data = loginSchema.parse(req.body);
