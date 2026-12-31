@@ -31,14 +31,16 @@ export function ShopCard({ shop, coordinates }) {
           alt={shop.name}
           businessType={shop.businessType || "RETAIL"}
         />
-        {(shop.openingHours?.length > 0 || !status.open) && (
-          <span className={`store-open ${status.open ? "" : "closed"}`}>
-            <T>{status.text}</T>
-          </span>
-        )}
       </div>
       <div className="store-copy">
-        <small>{shop.category}</small>
+        <div className="store-meta">
+          <small>{shop.category}</small>
+          {(shop.openingHours?.length > 0 || !status.open) && (
+            <span className={`store-open ${status.open ? "" : "closed"}`}>
+              <T>{status.text}</T>
+            </span>
+          )}
+        </div>
         <h2>{shop.name}</h2>
         <p>
           <MapPin size={13} />
